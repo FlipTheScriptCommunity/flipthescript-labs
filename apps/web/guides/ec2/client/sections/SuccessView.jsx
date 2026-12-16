@@ -12,8 +12,8 @@ import Button from '@cloudscape-design/components/button';
 export default function SuccessView({
   result,
   onBack,
-  onViewInstances = () => {},
-  onOpenInstance = () => {},
+  onViewInstances = () => undefined,
+  onOpenInstance = () => undefined,
 }) {
   return (
     <ContentLayout header={<Header variant="h1">Launch an instance</Header>}>

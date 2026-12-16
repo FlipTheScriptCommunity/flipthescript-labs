@@ -140,7 +140,7 @@ export default function InlinePolicyEditor({
                     <SegmentedControl
                       selectedId="json"
                       label="Editor"
-                      onChange={() => {}}
+                      onChange={() => undefined}
                       options={[
                         { id: 'visual', text: 'Visual', disabled: true },
                         { id: 'json', text: 'JSON' },

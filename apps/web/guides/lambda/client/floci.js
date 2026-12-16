@@ -295,7 +295,7 @@ export async function flociRemoveS3Trigger(fn, trigger) {
             StatementId: st.sid,
           }),
         )
-        .catch(() => {});
+        .catch(() => undefined);
     }
   }
 }
