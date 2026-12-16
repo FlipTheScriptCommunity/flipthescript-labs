@@ -452,7 +452,7 @@ export default function App() {
       const rect = window.frameElement.getBoundingClientRect();
       const targetY = parentWindow.scrollY + rect.top - headerHeight - 8;
       parentWindow.scrollTo({ top: Math.max(targetY, 0), behavior: 'smooth' });
-    } catch (e) {
+    } catch {
       // Cross-origin or otherwise inaccessible — fall back to a plain scrollIntoView.
       window.frameElement.scrollIntoView({
         behavior: 'smooth',
@@ -463,7 +463,6 @@ export default function App() {
 
   useEffect(() => {
     scrollEmbedIntoView();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -725,7 +724,7 @@ export default function App() {
         error={listError}
         onOpen={openBucket}
         onCreate={startCreateBucket}
-        onRefresh={realMode ? refreshRealBuckets : () => {}}
+        onRefresh={realMode ? refreshRealBuckets : () => undefined}
         onCopyArn={(b) => copy(`arn:aws:s3:::${b.name}`, 'ARN')}
         onEmpty={(b) => {
           setModalError(null);

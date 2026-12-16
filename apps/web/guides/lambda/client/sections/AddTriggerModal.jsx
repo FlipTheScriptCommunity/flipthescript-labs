@@ -138,7 +138,7 @@ export default function AddTriggerModal({
           <Select
             selectedOption={SOURCES[0]}
             options={SOURCES}
-            onChange={() => {}}
+            onChange={() => undefined}
           />
         </FormField>
 
