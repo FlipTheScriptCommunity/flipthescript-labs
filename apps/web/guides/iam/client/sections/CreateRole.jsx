@@ -130,7 +130,7 @@ export default function CreateRole({
                   value="service"
                   items={ENTITY_TYPES}
                   columns={3}
-                  onChange={() => {}}
+                  onChange={() => undefined}
                 />
               </Container>
               <Container
@@ -175,7 +175,7 @@ export default function CreateRole({
                     >
                       <RadioGroup
                         value={serviceInfo.value}
-                        onChange={() => {}}
+                        onChange={() => undefined}
                         items={[
                           {
                             value: serviceInfo.value,

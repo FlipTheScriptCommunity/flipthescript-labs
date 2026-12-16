@@ -876,9 +876,9 @@ export default function FunctionView({
   fn,
   setFn,
   onCreateAnother,
-  onDeleteFunction = () => {},
+  onDeleteFunction = () => undefined,
   real = false,
-  onFlociLost = () => {},
+  onFlociLost = () => undefined,
 }) {
   const [bannerVisible, setBannerVisible] = useState(true);
   const [activeTab, setActiveTab] = useState('code');

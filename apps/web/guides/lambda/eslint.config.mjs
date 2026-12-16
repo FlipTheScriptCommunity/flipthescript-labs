@@ -15,6 +15,21 @@ export default [
       // The tutorial copy uses U+0001/U+0002 as invisible bidi markers around
       // LTR segments; the regex that splits on them is intentional.
       'no-control-regex': 'off',
+      // _shared/ holds the helpers every guide bundles (the Floci bridge,
+      // lab mode, storage). It lives under apps/web, outside this project,
+      // so the module-boundaries rule (root config, repeated here with the
+      // same options) has to be told the relative import is intended.
+      '@nx/enforce-module-boundaries': [
+        'error',
+        {
+          enforceBuildableLibDependency: true,
+          allow: [
+            '^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$',
+            '../../_shared/**',
+          ],
+          depConstraints: [{ sourceTag: '*', onlyDependOnLibsWithTags: ['*'] }],
+        },
+      ],
     },
   },
 ];

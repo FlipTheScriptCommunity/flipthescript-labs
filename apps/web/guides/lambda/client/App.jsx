@@ -446,7 +446,7 @@ export default function App() {
               error={listError}
               onOpen={openFunction}
               onCreate={reset}
-              onRefresh={realMode ? refreshRealFunctions : () => {}}
+              onRefresh={realMode ? refreshRealFunctions : () => undefined}
               onDelete={requestDelete}
             />
           ) : view === 'function' && fn ? (
