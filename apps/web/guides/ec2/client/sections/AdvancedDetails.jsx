@@ -8,11 +8,24 @@ import Textarea from '@cloudscape-design/components/textarea';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import { IAM_ROLES } from '../data';
 
-export default function AdvancedDetails({ state, setState }) {
+// In real mode the instance profiles are the real ones in IAM (a role
+// created for EC2 gets one with the same name).
+export default function AdvancedDetails({
+  state,
+  setState,
+  real,
+  instanceProfiles,
+}) {
+  const profiles = real
+    ? ['None', ...(instanceProfiles || []).map((p) => p.name)]
+    : IAM_ROLES;
   return (
     <ExpandableSection headerText="Advanced details" variant="container">
       <SpaceBetween size="l">
-        <FormField label="IAM instance profile">
+        <FormField
+          label="IAM instance profile"
+          description="The IAM role the instance runs as. Its permissions decide what code on the instance may do in AWS."
+        >
           <Select
             selectedOption={{ value: state.iamRole, label: state.iamRole }}
             onChange={(e) =>
@@ -21,7 +34,30 @@ export default function AdvancedDetails({ state, setState }) {
                 iamRole: e.detail.selectedOption.value,
               }))
             }
-            options={IAM_ROLES.map((r) => ({ value: r, label: r }))}
+            options={profiles.map((r) => ({ value: r, label: r }))}
+          />
+        </FormField>
+
+        <FormField
+          label="Metadata version"
+          description="V2 only requires a session token for every request to the instance metadata service (IMDSv2)."
+        >
+          <Select
+            selectedOption={
+              state.metadataVersion === 'v1-and-v2'
+                ? { value: 'v1-and-v2', label: 'V1 and V2 (token optional)' }
+                : { value: 'v2-only', label: 'V2 only (token required)' }
+            }
+            onChange={(e) =>
+              setState((s) => ({
+                ...s,
+                metadataVersion: e.detail.selectedOption.value,
+              }))
+            }
+            options={[
+              { value: 'v1-and-v2', label: 'V1 and V2 (token optional)' },
+              { value: 'v2-only', label: 'V2 only (token required)' },
+            ]}
           />
         </FormField>
 

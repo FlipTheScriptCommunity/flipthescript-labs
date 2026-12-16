@@ -330,9 +330,17 @@ html[dir='rtl'] [role='dialog'] {
 /* Function overview diagram */
 .lambda-diagram {
   display: flex;
-  align-items: center;
+  /* Top-aligned: the triggers column grows (one box per trigger, then
+     "Add trigger"), and the function box must stay level with the first
+     trigger rather than drift to the column's middle. */
+  align-items: flex-start;
   gap: 16px;
   flex-wrap: wrap;
+}
+
+/* "Add destination" sits level with the middle of the function box. */
+.lambda-diagram-destination {
+  margin-top: 14px;
 }
 
 .lambda-diagram-function {
@@ -358,4 +366,87 @@ html[dir='rtl'] [role='dialog'] {
   font-weight: 800;
   font-size: 18px;
   flex-shrink: 0;
+}
+
+/* Triggers shown on the left of the function in the overview diagram (real
+   mode: S3 → Lambda). */
+.lambda-diagram-triggers {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.lambda-diagram-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* Same size as the function box, so the two line up. */
+  padding: 12px 16px;
+  border: 1px solid #d5dbdb;
+  border-radius: 8px;
+  background: #ffffff;
+  min-width: 220px;
+}
+
+.lambda-diagram-icon.lambda-diagram-icon-s3 {
+  background: #3f8624;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Diagram triggers are buttons (they open Configuration > Triggers). */
+button.lambda-diagram-trigger {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.lambda-diagram-trigger:hover {
+  border-color: #0972d3;
+}
+
+/* Configuration tab: section list on the left, like the real console. */
+.lambda-config-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin-top: 16px;
+}
+.lambda-config-nav {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #e9ebed;
+  padding-right: 8px;
+}
+.lambda-config-nav button {
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: #0972d3;
+  cursor: pointer;
+}
+.lambda-config-nav button:hover {
+  text-decoration: underline;
+}
+.lambda-config-nav button.active {
+  color: #000716;
+  font-weight: 700;
+  background: #f2f8fd;
+  text-decoration: none;
+}
+.lambda-config-content {
+  min-width: 0;
+}
+
+/* Environment variables editor: key | value | remove. */
+.lambda-env-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 12px;
+  align-items: end;
 }

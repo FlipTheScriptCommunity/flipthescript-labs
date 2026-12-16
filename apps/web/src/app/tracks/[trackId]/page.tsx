@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SiteHeader } from '@/components/marketing/site-header';
 import { SiteFooter } from '@/components/marketing/site-footer';
-import { getTrackById, type Guide } from '@/data/tracks';
+import { getTrackById, type Guide, type Lab } from '@/data/tracks';
 
 interface TrackPageProps {
   params: Promise<{ trackId: string }>;
@@ -22,6 +22,26 @@ function GuideGrid({ trackId, guides }: { trackId: string; guides: Guide[] }) {
         >
           <h3 className="text-lg font-bold">{guide.title}</h3>
           <p className="mt-2 text-sm text-muted-foreground">{guide.summary}</p>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function LabGrid({ trackId, labs }: { trackId: string; labs: Lab[] }) {
+  return (
+    <div className="mt-6 grid gap-6 sm:grid-cols-2">
+      {labs.map((lab) => (
+        <Link
+          key={lab.id}
+          href={`/tracks/${trackId}/labs/${lab.id}`}
+          className={cardClassName}
+        >
+          <p className="text-xs font-bold text-primary">
+            {lab.consoles.map((c) => c.label).join(' + ')}
+          </p>
+          <h3 className="mt-1 text-lg font-bold">{lab.title}</h3>
+          <p className="mt-2 text-sm text-muted-foreground">{lab.summary}</p>
         </Link>
       ))}
     </div>
@@ -69,13 +89,17 @@ export default async function TrackPage({ params }: TrackPageProps) {
 
         <section className="mx-auto max-w-6xl px-6 pt-8 pb-16">
           <h2 className="text-xl font-bold">מעבדות</h2>
-          <div className="mt-6 rounded-xl border border-dashed border-border p-6 text-center">
-            <p className="text-lg font-bold text-primary">בקרוב</p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              אתגרים שמחברים כמה שירותים יחד, על סביבת Floci מקומית, עם בדיקה
-              אוטומטית של הפתרון.
-            </p>
-          </div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            אתגרים שמחברים כמה שירותים יחד, על סביבת Floci מקומית, עם בדיקה
+            אוטומטית של הפתרון.
+          </p>
+          {track.labs.length > 0 ? (
+            <LabGrid trackId={track.id} labs={track.labs} />
+          ) : (
+            <div className="mt-6 rounded-xl border border-dashed border-border p-6 text-center">
+              <p className="text-lg font-bold text-primary">בקרוב</p>
+            </div>
+          )}
         </section>
       </main>
       <SiteFooter />

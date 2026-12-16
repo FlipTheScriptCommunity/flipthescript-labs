@@ -1,16 +1,30 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { FlociPanel } from '@/components/guides/floci-panel';
+import { useFlociConnection } from '@/lib/use-floci-connection';
 
 interface GuideEmbedProps {
   src: string;
   title: string;
+  /** Show the Floci "real mode" panel (only for guides that support it). */
+  floci?: boolean;
 }
 
-export function GuideEmbed({ src, title }: GuideEmbedProps) {
+export function GuideEmbed({ src, title, floci = false }: GuideEmbedProps) {
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  // ---- Floci real mode (see lib/floci.ts) ----
+  const frames = useMemo(() => [iframeRef], []);
+  const {
+    status: flociStatus,
+    activities,
+    connect: connectFloci,
+    disconnect: disconnectFloci,
+  } = useFlociConnection({ enabled: floci, activityKey: src, frames });
 
   // Escape exits fullscreen, and the background page shouldn't scroll behind it.
   useEffect(() => {
@@ -33,11 +47,20 @@ export function GuideEmbed({ src, title }: GuideEmbedProps) {
   }, [isFullscreen]);
 
   return (
-    <div
-      dir="ltr"
-      className={cn('relative', isFullscreen && 'fixed inset-0 z-50 bg-card')}
-    >
-      {/*
+    <>
+      {floci && !isFullscreen && (
+        <FlociPanel
+          status={flociStatus}
+          activities={activities}
+          onConnect={connectFloci}
+          onDisconnect={disconnectFloci}
+        />
+      )}
+      <div
+        dir="ltr"
+        className={cn('relative', isFullscreen && 'fixed inset-0 z-50 bg-card')}
+      >
+        {/*
         Bottom-right on purpose: the embedded AWS console has its own top nav
         utilities hugging the top-right corner, so a toggle placed there would
         overlap it. This corner stays clear in Cloudscape's layout.
@@ -71,43 +94,50 @@ export function GuideEmbed({ src, title }: GuideEmbedProps) {
         wrapper around just the iframe keeps the same visual clipping while
         leaving the button's ancestor chain up to the real page scroll clean.
       */}
-      <div className="pointer-events-none absolute inset-0 z-10 flex items-end justify-end">
-        <button
-          type="button"
-          onClick={() => setIsFullscreen((value) => !value)}
-          className="pointer-events-auto sticky bottom-4 mr-4 inline-flex items-center gap-1.5 rounded-lg border border-border bg-background/90 px-3 py-1.5 text-xs font-medium text-foreground shadow-lg backdrop-blur transition-colors hover:border-primary hover:text-primary"
-        >
-          {isFullscreen ? (
-            <>
-              <Minimize2 className="size-3.5" />
-              יציאה ממסך מלא
-            </>
-          ) : (
-            <>
-              <Maximize2 className="size-3.5" />
-              מסך מלא
-            </>
-          )}
-        </button>
-      </div>
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-end justify-end">
+          <button
+            type="button"
+            onClick={() => setIsFullscreen((value) => !value)}
+            className="pointer-events-auto sticky bottom-4 mr-4 inline-flex items-center gap-1.5 rounded-lg border border-border bg-background/90 px-3 py-1.5 text-xs font-medium text-foreground shadow-lg backdrop-blur transition-colors hover:border-primary hover:text-primary"
+          >
+            {isFullscreen ? (
+              <>
+                <Minimize2 className="size-3.5" />
+                יציאה ממסך מלא
+              </>
+            ) : (
+              <>
+                <Maximize2 className="size-3.5" />
+                מסך מלא
+              </>
+            )}
+          </button>
+        </div>
 
-      <div
-        className={cn(
-          !isFullscreen &&
-            'overflow-hidden rounded-xl border border-border bg-card shadow-2xl',
-        )}
-      >
-        <iframe
-          src={src}
-          title={title}
-          loading="lazy"
-          sandbox="allow-same-origin allow-scripts allow-forms allow-popups"
+        <div
           className={cn(
-            'w-full border-0',
-            isFullscreen ? 'h-screen' : 'h-[85vh] min-h-[720px]',
+            !isFullscreen &&
+              'overflow-hidden rounded-xl border border-border bg-card shadow-2xl',
           )}
-        />
+        >
+          <iframe
+            ref={iframeRef}
+            src={src}
+            title={title}
+            loading="lazy"
+            sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-downloads"
+            // Lets guides reach a local AWS emulator (Floci) on the student's
+            // machine. Chrome/Edge 142+ require the embedding page to delegate
+            // Local Network Access to iframes; the student still gets a one-time
+            // permission prompt, and only after they click Connect on the page.
+            allow="local-network-access; loopback-network"
+            className={cn(
+              'w-full border-0',
+              isFullscreen ? 'h-screen' : 'h-[85vh] min-h-[720px]',
+            )}
+          />
+        </div>
       </div>
-    </div>
+    </>
   );
 }

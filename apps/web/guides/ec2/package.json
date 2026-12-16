@@ -2,7 +2,7 @@
   "name": "@flipthescript-academy/guide-ec2",
   "version": "1.0.0",
   "private": true,
-  "description": "Standalone Cloudscape/React source for the EC2 launch guide embedded at /tracks/aws-foundations/guides/ec2. Builds to a static bundle in apps/web/public/guides/ec2 — no runtime dependency on this package, or on Node/npm, is needed to serve the guide.",
+  "description": "Standalone Cloudscape/React source for the EC2 launch guide embedded at /tracks/aws-foundations/guides/ec2. Builds to a static bundle in apps/web/public/guides/ec2 — optionally runs against a local Floci emulator (see client/floci.js); no runtime dependency on this package, or on Node/npm, is needed to serve the guide.",
   "scripts": {
     "build": "bun run build.js"
   },
@@ -11,5 +11,10 @@
     "@cloudscape-design/global-styles": "^1.0.67",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
+  },
+  "dependencies": {
+    "@aws-sdk/client-ec2": "^3.700.0",
+    "@aws-sdk/client-iam": "^3.700.0",
+    "@aws-sdk/client-ssm": "^3.700.0"
   }
 }
