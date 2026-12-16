@@ -9,8 +9,17 @@ import SpaceBetween from '@cloudscape-design/components/space-between';
 import Link from '@cloudscape-design/components/link';
 import { EXISTING_KEY_PAIRS } from '../data';
 
-export default function KeyPair({ state, setState }) {
-  const options = EXISTING_KEY_PAIRS.map((k) => ({ value: k, label: k }));
+// In real mode (Floci) the key pairs are real; "Create new key pair" makes
+// one and downloads its private key.
+export default function KeyPair({
+  state,
+  setState,
+  real,
+  keyPairs,
+  onCreateKeyPair,
+}) {
+  const names = real ? keyPairs || [] : EXISTING_KEY_PAIRS;
+  const options = names.map((k) => ({ value: k, label: k }));
   const selectedOption = options.find((o) => o.value === state.keyPair) || null;
 
   return (
@@ -43,7 +52,13 @@ export default function KeyPair({ state, setState }) {
           <FormField
             label="Key pair name"
             secondaryControl={
-              <Link href="#" onFollow={(e) => e.preventDefault()}>
+              <Link
+                href="#"
+                onFollow={(e) => {
+                  e.preventDefault();
+                  if (real) onCreateKeyPair();
+                }}
+              >
                 Create new key pair
               </Link>
             }
@@ -58,6 +73,7 @@ export default function KeyPair({ state, setState }) {
                 }))
               }
               options={options}
+              empty="No key pairs. Create one, or proceed without a key pair."
             />
           </FormField>
         )}

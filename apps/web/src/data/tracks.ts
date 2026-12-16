@@ -11,6 +11,12 @@ export interface Guide {
    */
   embedPath?: string;
   /**
+   * The embedded guide can mirror what the student creates into Floci
+   * running on their machine; shows the "real mode" panel on the guide page.
+   * See src/lib/floci.ts.
+   */
+  floci?: boolean;
+  /**
    * Short, plain-language paragraphs (Hebrew) explaining what the guide is
    * about and what students will practice. Rendered on the guide page above
    * the embedded content.
@@ -18,10 +24,33 @@ export interface Guide {
   about?: string[];
 }
 
+/** A console a lab embeds: one of the track's guides, opened in lab mode. */
+export interface LabConsole {
+  id: string;
+  label: string;
+  /** The guide's bundle, with ?mode=lab (no guided tour inside the lab). */
+  embedPath: string;
+}
+
 /**
- * A learning track. Today it holds step-by-step guides (הדרכות); hands-on
- * labs (מעבדות) — multi-service challenges run against a local Floci
- * environment and checked automatically — will join it as a separate list.
+ * A hands-on lab (מעבדה): a multi-service challenge run against the
+ * student's local Floci, with automatic checks of the real resources. The
+ * tasks and their checks live in code — src/labs/<labId>.ts.
+ */
+export interface Lab {
+  id: string;
+  title: string;
+  summary: string;
+  /** Short Hebrew paragraphs shown above the workspace. */
+  about?: string[];
+  /** The consoles the student switches between while working. */
+  consoles: LabConsole[];
+}
+
+/**
+ * A learning track: step-by-step guides (הדרכות), the setup they need, and
+ * hands-on labs (מעבדות) — multi-service challenges run against a local
+ * Floci environment and checked automatically.
  */
 export interface Track {
   id: string;
@@ -31,6 +60,7 @@ export interface Track {
   guides: Guide[];
   /** Environment setup guides — the prerequisites for the track's labs. */
   setup: Guide[];
+  labs: Lab[];
 }
 
 export const tracks: Track[] = [
@@ -45,6 +75,7 @@ export const tracks: Track[] = [
         title: 'EC2',
         summary: 'הדרכה מעשית להקמה, חיבור וניהול של מכונות וירטואליות ב-EC2.',
         embedPath: '/guides/ec2/index.html',
+        floci: true,
         about: [
           'EC2 (‏Elastic Compute Cloud) הוא אחד השירותים המרכזיים ביותר ב-AWS. הוא מאפשר להקים ולהפעיל שרתים וירטואליים בענן ("מכונות" או Instances) תוך דקות, בלי לקנות או להחזיק חומרה פיזית משלכם. כמעט כל שירות שדורש שרת שרץ ברקע — מאתרי אינטרנט ועד מודלים של AI — בסופו של דבר רץ על מכונות מסוג הזה.',
           'בהדרכה האינטראקטיבית הזו תתרגלו את תהליך יצירת מכונת EC2 בדיוק כפי שהוא נראה במסוף האמיתי של AWS: בחירת מערכת הפעלה (AMI), סוג מכונה, מפתח התחברות, הגדרות רשת ואבטחה, ונפח אחסון. לכל שלב מצורף הסבר קופץ שמתאר מה הוא עושה ולמה הוא חשוב, כך שאפשר ללמוד תוך כדי עשייה — בסביבה מדומה שאינה מחוברת לחשבון AWS אמיתי וללא שום עלות.',
@@ -55,6 +86,7 @@ export const tracks: Track[] = [
         title: 'S3',
         summary: 'הדרכה מעשית ליצירת דלי אחסון ב-S3 והעלאת קובץ ראשון אליו.',
         embedPath: '/guides/s3/index.html',
+        floci: true,
         about: [
           'S3 (‏Simple Storage Service) הוא שירות אחסון האובייקטים של AWS — המקום שבו שומרים קבצים (תמונות, גיבויים, לוגים, אתרים סטטיים ועוד) בענן, בלי להגביל כמות או לנהל שרתים משלכם. כל קובץ נשמר בתוך "דלי" (Bucket) שאתם יוצרים, עם שם ייחודי גלובלית ואזור משלו.',
           'בהדרכה האינטראקטיבית הזו תתרגלו את תהליך יצירת דלי S3 בדיוק כפי שהוא נראה במסוף האמיתי של AWS: שם הדלי והאזור, בעלות על אובייקטים, חסימת גישה ציבורית, ניהול גרסאות, תגיות והצפנת ברירת מחדל. לאחר יצירת הדלי תעלו אליו קובץ ראשון ותראו את פרטי האובייקט שנוצר. לכל שלב מצורף הסבר קופץ שמתאר מה הוא עושה ולמה הוא חשוב — בסביבה מדומה שאינה מחוברת לחשבון AWS אמיתי וללא שום עלות.',
@@ -77,6 +109,7 @@ export const tracks: Track[] = [
         summary:
           'הדרכה מעשית ליצירת משתמש IAM, מתן הרשאות ובדיקה של מה שמותר לו לעשות.',
         embedPath: '/guides/iam/index.html',
+        floci: true,
         about: [
           'IAM (‏Identity and Access Management) הוא השירות שקובע מי יכול להיכנס לחשבון ה-AWS שלכם ומה מותר לו לעשות בו. כל פעולה ב-AWS — הקמת שרת, קריאת קובץ מ-S3 או מחיקת מסד נתונים — נבדקת מול הרשאות IAM, ולכן זה אחד השירותים החשובים ביותר להבין, במיוחד בכל מה שקשור לאבטחה.',
           'בהדרכה האינטראקטיבית הזו תתרגלו את יצירת משתמש IAM בדיוק כפי שהיא נראית במסוף האמיתי של AWS: שם משתמש וגישה לקונסולה, מתן הרשאות דרך קבוצות או מדיניות (Policies), ובדיקה לפני יצירה. לאחר מכן תשתמשו בסימולטור הרשאות כדי לבדוק אילו פעולות המשתמש רשאי לבצע, ותראו איך הוספה והסרה של הרשאות משנות את התוצאה. לכל שלב מצורף הסבר קופץ שמתאר מה הוא עושה ולמה הוא חשוב — בסביבה מדומה שאינה מחוברת לחשבון AWS אמיתי וללא שום עלות.',
@@ -97,6 +130,7 @@ export const tracks: Track[] = [
         title: 'Lambda',
         summary: 'הדרכה מעשית ליצירת פונקציית Lambda, כתיבת קוד והרצת בדיקה.',
         embedPath: '/guides/lambda/index.html',
+        floci: true,
         about: [
           'Lambda הוא שירות המחשוב ללא שרתים (Serverless) של AWS: כותבים פונקציה, ו-AWS מריץ אותה רק כשמשהו מפעיל אותה — בקשת HTTP, קובץ שהועלה ל-S3, הודעה בתור ועוד. אין שרת לנהל, ומשלמים רק על זמן הריצה בפועל.',
           'בהדרכה האינטראקטיבית הזו תיצרו פונקציית Lambda בדיוק כפי שזה נראה במסוף האמיתי של AWS: שם, שפת תכנות (Runtime), ארכיטקטורה ותפקיד הרשאות. לאחר מכן תשנו את הקוד, תפרסו אותו (Deploy) ותריצו אותו עם אירוע בדיקה — והקוד באמת רץ, ישירות בדפדפן שלכם, ומחזיר תשובה ולוגים כמו ב-AWS. לכל שלב מצורף הסבר קופץ שמתאר מה הוא עושה ולמה הוא חשוב — בסביבה מדומה שאינה מחוברת לחשבון AWS אמיתי וללא שום עלות.',
@@ -116,6 +150,57 @@ export const tracks: Track[] = [
         ],
       },
     ],
+    labs: [
+      {
+        id: 'image-info',
+        title: 'פרטי תמונה אוטומטיים עם S3 ו-Lambda',
+        summary:
+          'מעלים תמונה ל-S3, ופונקציית Lambda מזהה אותה וכותבת את הפרטים שלה — לבד.',
+        about: [
+          'זו הארכיטקטורה ה"ללא שרתים" (Serverless) הקלאסית: קובץ שמגיע לבאקט מפעיל קוד, בלי ששום שרת מחכה ברקע. ככה עובדות בעולם האמיתי מערכות שמעבדות תמונות, מסמכים ולוגים.',
+          'במעבדה תחברו בעצמכם S3 ו-Lambda על סביבת Floci שרצה אצלכם: תיצרו באקט ופונקציה, תחברו ביניהם טריגר, ותכתבו קוד שקורא כל תמונה שמועלית, מזהה את הסוג והמידות שלה, וכותב אותם כקובץ JSON. "בדיקת התקדמות" בודקת בכל שלב את המשאבים האמיתיים שיצרתם.',
+        ],
+        consoles: [
+          {
+            id: 's3',
+            label: 'S3',
+            embedPath: '/guides/s3/index.html?mode=lab',
+          },
+          {
+            id: 'lambda',
+            label: 'Lambda',
+            embedPath: '/guides/lambda/index.html?mode=lab',
+          },
+        ],
+      },
+      {
+        id: 'ec2-least-privilege',
+        title: 'שרת EC2 עם הרשאות מינימליות',
+        summary:
+          'שרת שקורא מ-S3 בלי אף מפתח שמור, בלי פורט 22 פתוח — ורק את מה שמותר לו.',
+        about: [
+          'אחד הנושאים הכי חשובים במבחן AWS Solutions Architect Associate, ובעבודה האמיתית: איך נותנים לשרת גישה לשירותים אחרים בלי לשמור עליו מפתחות, ואיך מוודאים שגם אם מישהו ישתלט עליו — הוא לא יגיע לשום דבר רגיש.',
+          'במעבדה תבנו את זה מאפס על Floci שרץ אצלכם, במצב שבו הרשאות IAM נאכפות כמו ב-AWS: באקט עם קבצים ציבוריים וסודיים, תפקיד IAM עם מדיניות Least Privilege שכתבתם בעצמכם, ושרת EC2 אמיתי בלי מפתח SSH ובלי פורט 22. תתחברו אליו עם Session Manager, תקראו את הקובץ הציבורי — ותראו איך הניסיון לקרוא את הסודי נחסם.',
+        ],
+        consoles: [
+          {
+            id: 's3',
+            label: 'S3',
+            embedPath: '/guides/s3/index.html?mode=lab',
+          },
+          {
+            id: 'iam',
+            label: 'IAM',
+            embedPath: '/guides/iam/index.html?mode=lab',
+          },
+          {
+            id: 'ec2',
+            label: 'EC2',
+            embedPath: '/guides/ec2/index.html?mode=lab',
+          },
+        ],
+      },
+    ],
   },
 ];
 
@@ -131,4 +216,8 @@ export function getGuideById(
   return [...(track?.guides ?? []), ...(track?.setup ?? [])].find(
     (guide) => guide.id === guideId,
   );
+}
+
+export function getLabById(trackId: string, labId: string): Lab | undefined {
+  return getTrackById(trackId)?.labs.find((lab) => lab.id === labId);
 }

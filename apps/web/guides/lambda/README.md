@@ -69,3 +69,20 @@ screen is shown.
    (code editor, Deploy, Test, test event JSON, execution results with
    logs), and the Configuration tab (edit memory and timeout, execution
    role).
+
+## Real mode (Floci)
+
+When the student connects Floci on the guide page (see
+`apps/web/src/lib/floci.ts` and `client/floci.js`), the function is also
+created for real in Floci: Deploy uploads the code, Test invokes it in a
+real Lambda container (instead of the browser worker), configuration edits
+are applied, **Add trigger** is enabled (S3 source — the bucket list comes
+from Floci, so buckets made in the S3 guide appear), and a **Monitor** tab
+shows the function's real CloudWatch logs. The page ↔ guide messaging lives in
+`../_shared/floci-bridge.js`. Without Floci, nothing changes.
+
+In real mode the console opens on the real function list from Floci and can
+reopen any function — its deployed code (downloaded from Floci) and its S3
+triggers (read from the buckets' notification settings). In simulation
+mode, functions (code included) are kept in this browser's localStorage
+(`../_shared/guide-storage.js`), so a refresh doesn't wipe them.

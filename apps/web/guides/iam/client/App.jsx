@@ -1,15 +1,41 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import AppLayout from '@cloudscape-design/components/app-layout';
 import TopNavigation from '@cloudscape-design/components/top-navigation';
 import SideNavigation from '@cloudscape-design/components/side-navigation';
 import BreadcrumbGroup from '@cloudscape-design/components/breadcrumb-group';
 import Wizard from '@cloudscape-design/components/wizard';
+import Flashbar from '@cloudscape-design/components/flashbar';
 
 import UserDetails from './sections/UserDetails';
 import SetPermissions from './sections/SetPermissions';
 import ReviewAndCreate from './sections/ReviewAndCreate';
 import UserView from './sections/UserView';
 import TutorialOverlay from './TutorialOverlay';
+import RolesList from './sections/RolesList';
+import CreateRole from './sections/CreateRole';
+import RoleView from './sections/RoleView';
+import AttachPolicies from './sections/AttachPolicies';
+import InlinePolicyEditor from './sections/InlinePolicyEditor';
+import { DeleteRoleModal, RemovePoliciesModal } from './sections/RoleModals';
+import { SIM_POLICIES, simCreateRole, simUpdateRole } from './roles';
+import {
+  subscribeToFlociStatus,
+  reportActivity,
+  reportFlociLost,
+  isNetworkError,
+  describeError,
+  flociListRoles,
+  flociLoadRole,
+  flociCreateRole,
+  flociDeleteRole,
+  flociListPolicies,
+  flociAttachPolicies,
+  flociDetachPolicy,
+  flociPutInlinePolicy,
+  flociDeleteInlinePolicy,
+} from './floci';
+import { loadGuideState, saveGuideState } from '../../_shared/guide-storage';
+import { IN_LAB } from '../../_shared/embed-mode';
 import {
   mockCreateUser,
   plannedPermissions,
@@ -36,6 +62,17 @@ const initialState = {
 // sticky summary panel) the EC2/S3/VPC labs use.
 const WIZARD_SCREENS = ['details', 'permissions', 'review'];
 
+// The guide opens on the Users wizard (with its tour). Roles open instead in
+// a lab, or from a #/roles link.
+const initialArea = () =>
+  IN_LAB ||
+  (typeof window !== 'undefined' && window.location.hash.startsWith('#/roles'))
+    ? 'roles'
+    : 'users';
+
+// Simulation mode keeps roles in this browser; real mode reads them from Floci.
+const SIM_KEY = 'iam-roles';
+
 export default function App() {
   const [state, setState] = useState(initialState);
   const [stepIndex, setStepIndex] = useState(0);
@@ -48,10 +85,345 @@ export default function App() {
   // time its screen is shown — this embed *is* the lab, so students should
   // land straight in the tutorial rather than needing to find it.
   const screen = user ? 'user' : WIZARD_SCREENS[stepIndex];
-  const [tutorialActive, setTutorialActive] = useState(true);
+  const [area, setArea] = useState(initialArea);
+  const [tutorialActive, setTutorialActive] = useState(
+    initialArea() === 'users',
+  );
   const [tutorialSection, setTutorialSection] = useState('details');
   const [tutorialKey, setTutorialKey] = useState(0);
   const [shownSections, setShownSections] = useState(['details']);
+
+  // ---- Roles: simulation or Floci ----------------------------------------------------
+  const [realMode, setRealMode] = useState(false);
+  useEffect(() => subscribeToFlociStatus(setRealMode), []);
+  const loseFloci = useCallback(() => {
+    setRealMode(false);
+    reportFlociLost();
+  }, []);
+
+  const [flash, setFlash] = useState([]);
+  const notify = useCallback((type, content) => {
+    const id = `${Date.now()}-${Math.random()}`;
+    setFlash((prev) => [...prev, { id, type, content }]);
+    if (type === 'success') {
+      setTimeout(
+        () => setFlash((prev) => prev.filter((f) => f.id !== id)),
+        6000,
+      );
+    }
+  }, []);
+
+  const [simRoles, setSimRoles] = useState(
+    () => loadGuideState(SIM_KEY, { roles: [] }).roles,
+  );
+  useEffect(() => saveGuideState(SIM_KEY, { roles: simRoles }), [simRoles]);
+  const [realRoles, setRealRoles] = useState([]);
+  const roles = realMode ? realRoles : simRoles;
+  const [rolesLoading, setRolesLoading] = useState(false);
+  const [rolesError, setRolesError] = useState(null);
+
+  // 'list' | 'create' | 'role' | 'attach' | 'inline'
+  const [roleView, setRoleView] = useState('list');
+  const [roleName, setRoleName] = useState(null);
+  const [realRole, setRealRole] = useState(null);
+  const role = realMode
+    ? realRole
+    : simRoles.find((r) => r.name === roleName) || null;
+  const [editingInline, setEditingInline] = useState(null);
+
+  const [policies, setPolicies] = useState(SIM_POLICIES);
+  const [policiesLoading, setPoliciesLoading] = useState(false);
+  const [policiesError, setPoliciesError] = useState(null);
+
+  const fail = useCallback(
+    (e) => {
+      if (isNetworkError(e)) loseFloci();
+      return describeError(e);
+    },
+    [loseFloci],
+  );
+
+  const refreshRoles = useCallback(async () => {
+    if (!realMode) return;
+    setRolesLoading(true);
+    setRolesError(null);
+    try {
+      setRealRoles(await flociListRoles());
+    } catch (e) {
+      setRolesError(fail(e));
+    } finally {
+      setRolesLoading(false);
+    }
+  }, [realMode, fail]);
+
+  const loadPolicies = useCallback(async () => {
+    if (!realMode) {
+      setPolicies(SIM_POLICIES);
+      return;
+    }
+    setPoliciesLoading(true);
+    setPoliciesError(null);
+    try {
+      setPolicies(await flociListPolicies());
+    } catch (e) {
+      setPoliciesError(fail(e));
+    } finally {
+      setPoliciesLoading(false);
+    }
+  }, [realMode, fail]);
+
+  const reloadRole = useCallback(
+    async (name) => {
+      if (!realMode) return;
+      setRealRole(await flociLoadRole(name));
+    },
+    [realMode],
+  );
+
+  const firstModeRun = useRef(true);
+  useEffect(() => {
+    if (firstModeRun.current) {
+      firstModeRun.current = false;
+      return;
+    }
+    setRoleView('list');
+    setRoleName(null);
+    setRealRole(null);
+    setPolicies(SIM_POLICIES);
+    if (realMode) refreshRoles();
+    // Only react to the mode changing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [realMode]);
+
+  const showRoles = () => {
+    setArea('roles');
+    setTutorialActive(false);
+    setRoleView('list');
+    setRoleName(null);
+    refreshRoles();
+  };
+
+  const openRole = async (name) => {
+    try {
+      if (realMode) await reloadRole(name);
+      setRoleName(name);
+      setRoleView('role');
+    } catch (e) {
+      notify('error', fail(e));
+    }
+  };
+
+  const startCreateRole = () => {
+    setRoleView('create');
+    loadPolicies();
+  };
+
+  const createRole = async (input) => {
+    if (realMode) {
+      try {
+        await flociCreateRole(input);
+      } catch (e) {
+        throw new Error(fail(e));
+      }
+      await refreshRoles();
+      reportActivity({ kind: 'role-created', name: input.name });
+    } else {
+      setSimRoles((prev) => simCreateRole(prev, input));
+    }
+    notify('success', `Role ${input.name} created.`);
+    await openRole(input.name);
+  };
+
+  // Role changes, in Floci or in this browser; then the role page again.
+  const changeRole = async (realChange, simChange, message) => {
+    if (realMode) {
+      try {
+        await realChange();
+        await reloadRole(role.name);
+      } catch (e) {
+        throw new Error(fail(e));
+      }
+    } else {
+      setSimRoles((prev) => simUpdateRole(prev, role.name, simChange));
+    }
+    notify('success', message);
+    setRoleView('role');
+  };
+
+  const attachPolicies = (arns) =>
+    changeRole(
+      () => flociAttachPolicies(role.name, arns),
+      (r) => ({
+        managed: [
+          ...r.managed,
+          ...SIM_POLICIES.filter((p) => arns.includes(p.arn)).map(
+            ({ name, arn, type }) => ({ name, arn, type }),
+          ),
+        ],
+      }),
+      `Policy was successfully attached to role.`,
+    );
+
+  const saveInline = (name, doc) => {
+    const policyName = editingInline?.name || name;
+    return changeRole(
+      () => flociPutInlinePolicy(role.name, policyName, doc),
+      (r) => ({
+        inline: [
+          ...r.inline.filter((p) => p.name !== policyName),
+          { name: policyName, document: doc },
+        ],
+      }),
+      editingInline
+        ? `Policy ${policyName} updated.`
+        : `Policy ${policyName} created.`,
+    ).then(() => {
+      if (realMode)
+        reportActivity({
+          kind: 'inline-policy-saved',
+          role: role.name,
+          name: policyName,
+        });
+    });
+  };
+
+  const [deletingRole, setDeletingRole] = useState(null);
+  const [removing, setRemoving] = useState(null);
+  const [modalBusy, setModalBusy] = useState(false);
+  const [modalError, setModalError] = useState(null);
+
+  const confirmDeleteRole = async () => {
+    setModalBusy(true);
+    setModalError(null);
+    const name = deletingRole.name;
+    try {
+      if (realMode) {
+        await flociDeleteRole(name);
+        await refreshRoles();
+      } else {
+        setSimRoles((prev) => prev.filter((r) => r.name !== name));
+      }
+      setDeletingRole(null);
+      setRoleView('list');
+      setRoleName(null);
+      notify('success', `Role ${name} deleted.`);
+    } catch (e) {
+      setModalError(fail(e));
+    } finally {
+      setModalBusy(false);
+    }
+  };
+
+  const confirmRemove = async () => {
+    setModalBusy(true);
+    setModalError(null);
+    try {
+      await changeRole(
+        async () => {
+          for (const p of removing) {
+            if (p.inline) await flociDeleteInlinePolicy(role.name, p.name);
+            else await flociDetachPolicy(role.name, p.arn);
+          }
+        },
+        (r) => ({
+          managed: r.managed.filter(
+            (m) => !removing.some((p) => !p.inline && p.arn === m.arn),
+          ),
+          inline: r.inline.filter(
+            (m) => !removing.some((p) => p.inline && p.name === m.name),
+          ),
+        }),
+        removing.length === 1
+          ? `Policy ${removing[0].name} removed.`
+          : `${removing.length} policies removed.`,
+      );
+      setRemoving(null);
+    } catch (e) {
+      setModalError(e.message);
+    } finally {
+      setModalBusy(false);
+    }
+  };
+
+  let rolesContent;
+  if (roleView === 'create') {
+    rolesContent = (
+      <CreateRole
+        policies={policies}
+        policiesLoading={policiesLoading}
+        policiesError={policiesError}
+        onCancel={() => setRoleView('list')}
+        onCreate={createRole}
+      />
+    );
+  } else if (role && roleView === 'attach') {
+    rolesContent = (
+      <AttachPolicies
+        role={role}
+        policies={policies}
+        loading={policiesLoading}
+        error={policiesError}
+        onCancel={() => setRoleView('role')}
+        onAttach={attachPolicies}
+      />
+    );
+  } else if (role && roleView === 'inline') {
+    rolesContent = (
+      <InlinePolicyEditor
+        key={editingInline?.name || 'new'}
+        role={role}
+        existing={editingInline}
+        onCancel={() => setRoleView('role')}
+        onSave={saveInline}
+      />
+    );
+  } else if (role && roleView === 'role') {
+    rolesContent = (
+      <RoleView
+        role={role}
+        real={realMode}
+        onRefresh={() =>
+          reloadRole(role.name).catch((e) => notify('error', fail(e)))
+        }
+        onDelete={() => {
+          setModalError(null);
+          setDeletingRole(role);
+        }}
+        onAttach={() => {
+          setRoleView('attach');
+          loadPolicies();
+        }}
+        onCreateInline={() => {
+          setEditingInline(null);
+          setRoleView('inline');
+        }}
+        onEditInline={(p) => {
+          setEditingInline(p);
+          setRoleView('inline');
+        }}
+        onRemove={(selected) => {
+          setModalError(null);
+          setRemoving(selected);
+        }}
+      />
+    );
+  } else {
+    rolesContent = (
+      <RolesList
+        roles={roles}
+        loading={rolesLoading}
+        error={rolesError}
+        real={realMode}
+        onOpen={openRole}
+        onCreate={startCreateRole}
+        onRefresh={refreshRoles}
+        onDelete={(r) => {
+          setModalError(null);
+          setDeletingRole(r);
+        }}
+      />
+    );
+  }
 
   // This app lives inside an <iframe> on the course page. Modals/panels here
   // are portaled to this document's own body and positioned relative to the
@@ -66,7 +438,7 @@ export default function App() {
   // the Help button in it). So instead we compute the scroll position
   // ourselves, landing just below that sticky header.
   const scrollEmbedIntoView = () => {
-    if (typeof window === 'undefined' || !window.frameElement) return;
+    if (IN_LAB || typeof window === 'undefined' || !window.frameElement) return;
     try {
       const parentWindow = window.parent;
       const parentDocument = parentWindow.document;
@@ -161,13 +533,42 @@ export default function App() {
     setStepIndex(0);
   };
 
-  const breadcrumbs = [
+  const usersBreadcrumbs = [
     { text: 'IAM', href: '#' },
     { text: 'Users', href: '#/users' },
     user
       ? { text: user.userName, href: '#' }
       : { text: 'Create user', href: '#' },
   ];
+  const rolesBreadcrumbs = [
+    { text: 'IAM', href: '#' },
+    { text: 'Roles', href: '#/roles' },
+    ...(roleView === 'create' ? [{ text: 'Create role', href: '#' }] : []),
+    ...(role && roleView !== 'list' && roleView !== 'create'
+      ? [{ text: role.name, href: '#/role' }]
+      : []),
+    ...(roleView === 'attach' ? [{ text: 'Attach policy', href: '#' }] : []),
+    ...(roleView === 'inline'
+      ? [{ text: editingInline ? 'Edit policy' : 'Create policy', href: '#' }]
+      : []),
+  ];
+  const breadcrumbs = area === 'users' ? usersBreadcrumbs : rolesBreadcrumbs;
+
+  const followLink = (e) => {
+    const href = e.detail.href;
+    if (href === '#/roles') {
+      e.preventDefault();
+      showRoles();
+    } else if (href === '#/users') {
+      e.preventDefault();
+      setArea('users');
+    } else if (href === '#/role') {
+      e.preventDefault();
+      setRoleView('role');
+    } else {
+      e.preventDefault();
+    }
+  };
 
   return (
     <>
@@ -183,6 +584,7 @@ export default function App() {
               text: 'Help',
               iconName: 'status-info',
               variant: 'primary-button',
+              disabled: area !== 'users',
               onClick: openTutorial,
             },
             { type: 'button', iconName: 'notification' },
@@ -205,7 +607,8 @@ export default function App() {
         navigation={
           <SideNavigation
             header={{ text: 'Identity and Access Management (IAM)', href: '#' }}
-            activeHref="#/users"
+            activeHref={area === 'users' ? '#/users' : '#/roles'}
+            onFollow={followLink}
             items={[
               { type: 'link', text: 'Dashboard', href: '#' },
               {
@@ -214,7 +617,7 @@ export default function App() {
                 items: [
                   { type: 'link', text: 'User groups', href: '#' },
                   { type: 'link', text: 'Users', href: '#/users' },
-                  { type: 'link', text: 'Roles', href: '#' },
+                  { type: 'link', text: 'Roles', href: '#/roles' },
                   { type: 'link', text: 'Policies', href: '#' },
                   { type: 'link', text: 'Identity providers', href: '#' },
                   { type: 'link', text: 'Account settings', href: '#' },
@@ -231,10 +634,24 @@ export default function App() {
             ]}
           />
         }
-        breadcrumbs={<BreadcrumbGroup items={breadcrumbs} />}
+        breadcrumbs={
+          <BreadcrumbGroup items={breadcrumbs} onFollow={followLink} />
+        }
+        notifications={
+          <Flashbar
+            items={flash.map((f) => ({
+              ...f,
+              dismissible: true,
+              onDismiss: () =>
+                setFlash((prev) => prev.filter((x) => x.id !== f.id)),
+            }))}
+          />
+        }
         toolsHide={true}
         content={
-          user ? (
+          area === 'roles' ? (
+            rolesContent
+          ) : user ? (
             <UserView
               user={user}
               setUser={setUser}
@@ -299,7 +716,21 @@ export default function App() {
           )
         }
       />
-      {tutorialActive && (
+      <DeleteRoleModal
+        role={deletingRole}
+        onDismiss={() => setDeletingRole(null)}
+        onConfirm={confirmDeleteRole}
+        busy={modalBusy}
+        error={modalError}
+      />
+      <RemovePoliciesModal
+        policies={removing}
+        onDismiss={() => setRemoving(null)}
+        onConfirm={confirmRemove}
+        busy={modalBusy}
+        error={modalError}
+      />
+      {tutorialActive && area === 'users' && (
         <TutorialOverlay
           key={tutorialKey}
           section={tutorialSection}

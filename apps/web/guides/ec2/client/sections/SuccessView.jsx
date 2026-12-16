@@ -9,7 +9,12 @@ import Link from '@cloudscape-design/components/link';
 import ColumnLayout from '@cloudscape-design/components/column-layout';
 import Button from '@cloudscape-design/components/button';
 
-export default function SuccessView({ result, onBack }) {
+export default function SuccessView({
+  result,
+  onBack,
+  onViewInstances = () => {},
+  onOpenInstance = () => {},
+}) {
   return (
     <ContentLayout header={<Header variant="h1">Launch an instance</Header>}>
       <SpaceBetween size="l">
@@ -22,7 +27,13 @@ export default function SuccessView({ result, onBack }) {
           {result.instanceIds.map((id, i) => (
             <React.Fragment key={id}>
               {i > 0 && ', '}
-              <Link href="#" onFollow={(e) => e.preventDefault()}>
+              <Link
+                href="#"
+                onFollow={(e) => {
+                  e.preventDefault();
+                  onOpenInstance(id);
+                }}
+              >
                 {id}
               </Link>
             </React.Fragment>
@@ -49,14 +60,26 @@ export default function SuccessView({ result, onBack }) {
         <Container header={<Header variant="h2">Next steps</Header>}>
           <SpaceBetween size="m">
             <Box>
-              <Link href="#" onFollow={(e) => e.preventDefault()}>
+              <Link
+                href="#"
+                onFollow={(e) => {
+                  e.preventDefault();
+                  onOpenInstance(result.instanceIds[0]);
+                }}
+              >
                 Connect to your instance
               </Link>{' '}
               — connect via EC2 Instance Connect, SSH client, or session
               manager.
             </Box>
             <Box>
-              <Link href="#" onFollow={(e) => e.preventDefault()}>
+              <Link
+                href="#"
+                onFollow={(e) => {
+                  e.preventDefault();
+                  onViewInstances();
+                }}
+              >
                 View all instances
               </Link>{' '}
               — check status and manage your running instances.

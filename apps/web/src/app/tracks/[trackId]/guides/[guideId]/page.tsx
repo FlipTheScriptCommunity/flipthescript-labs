@@ -58,6 +58,7 @@ export default async function GuidePage({ params }: GuidePageProps) {
             <GuideEmbed
               src={guide.embedPath}
               title={`${guide.title} — Interactive guide`}
+              floci={guide.floci}
             />
           </section>
         ) : (

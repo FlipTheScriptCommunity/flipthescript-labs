@@ -281,3 +281,20 @@ html[dir='rtl'] [role='dialog'] {
 .fts-btn-secondary:hover {
   background: rgba(42, 139, 242, 0.08);
 }
+
+/* Objects table: folder icon next to the name. */
+.s3-folder-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The list of objects in the "Delete objects" confirmation. */
+.s3-delete-list {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  max-height: 160px;
+  overflow: auto;
+  font-family: monospace;
+  font-size: 12px;
+}

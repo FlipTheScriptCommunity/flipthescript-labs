@@ -20,6 +20,7 @@ export default function UploadPanel({
   uploading,
   error,
   onCancel,
+  realMode,
 }) {
   const storageClassOption =
     STORAGE_CLASSES.find((c) => c.value === upload.storageClass) ||
@@ -62,7 +63,14 @@ export default function UploadPanel({
                 showFileLastModified
                 showFileSize
                 tokenLimit={1}
-                constraintText="Any file type. This is a simulated upload — nothing is actually transmitted."
+                // In real mode the file really is uploaded (to Floci), so
+                // the "simulated" note — which the real console doesn't
+                // have — goes away.
+                constraintText={
+                  realMode
+                    ? undefined
+                    : 'Any file type. This is a simulated upload — nothing is actually transmitted.'
+                }
               />
             </FormField>
           </div>

@@ -63,3 +63,17 @@ Everything here is a teaching mock:
 3. **Upload** — pick a file, optional key prefix, storage class, then
    upload; ends on a status screen with the created object's key, size, and
    `s3://` URI, then back to the Objects list showing the new row.
+
+## Real mode (Floci)
+
+When the student connects Floci on the guide page (see
+`apps/web/src/lib/floci.ts` and `client/floci.js`), every bucket and upload
+is also created for real in Floci, and the page shows commands to check it.
+Buckets made here are available to the Lambda guide's S3 trigger. The page ↔
+guide messaging lives in `../_shared/floci-bridge.js`. Without Floci, nothing
+changes.
+
+In real mode the console opens on the real bucket list from Floci and can
+reopen any bucket (objects included). In simulation mode, buckets and
+uploaded objects' details are kept in this browser's localStorage
+(`../_shared/guide-storage.js`), so a refresh doesn't wipe them.

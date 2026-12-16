@@ -113,6 +113,25 @@ export const MANAGED_POLICIES = [
     ],
   },
   {
+    name: 'AmazonSSMManagedInstanceCore',
+    type: AWS_MANAGED,
+    description:
+      'The policy for Amazon EC2 Role to enable AWS Systems Manager service core functionality.',
+    statements: [
+      {
+        effect: 'Allow',
+        action: [
+          'ssm:DescribeAssociation',
+          'ssm:GetDocument',
+          'ssm:UpdateInstanceInformation',
+          'ssm:ListInstanceAssociations',
+          'ssmmessages:*',
+          'ec2messages:*',
+        ],
+      },
+    ],
+  },
+  {
     name: 'AmazonEC2FullAccess',
     type: AWS_MANAGED,
     description:

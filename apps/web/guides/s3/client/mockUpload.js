@@ -13,7 +13,7 @@ function randomHex(bytes) {
   return out;
 }
 
-function formatBytes(bytes) {
+export function formatBytes(bytes) {
   if (bytes === 0) return '0 Bytes';
   const units = ['Bytes', 'KB', 'MB', 'GB'];
   const i = Math.min(

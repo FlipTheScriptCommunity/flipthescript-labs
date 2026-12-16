@@ -9,6 +9,8 @@ import Button from '@cloudscape-design/components/button';
 import Box from '@cloudscape-design/components/box';
 import ColumnLayout from '@cloudscape-design/components/column-layout';
 import Input from '@cloudscape-design/components/input';
+import Checkbox from '@cloudscape-design/components/checkbox';
+import Alert from '@cloudscape-design/components/alert';
 import { VPCS, SUBNETS } from '../data';
 
 export default function NetworkSettings({ state, setState }) {
@@ -16,7 +18,7 @@ export default function NetworkSettings({ state, setState }) {
   const vpcOption = VPCS.find((v) => v.value === state.vpc) || null;
   const subnetOption = SUBNETS.find((s) => s.value === state.subnet) || null;
 
-  const summaryText = `${vpcOption ? vpcOption.label : 'default VPC'}, ${state.autoAssignIp === 'enable' ? 'Auto-assign public IP enabled' : 'Auto-assign public IP disabled'}, security group ${state.securityGroupName || 'launch-wizard-1'} (SSH from ${state.sshSource})`;
+  const summaryText = `${vpcOption ? vpcOption.label : 'default VPC'}, ${state.autoAssignIp === 'enable' ? 'Auto-assign public IP enabled' : 'Auto-assign public IP disabled'}, security group ${state.securityGroupName || 'launch-wizard-1'} (${state.allowSsh ? `SSH from ${state.sshSource}` : 'no inbound rules'})`;
 
   return (
     <Container
@@ -117,45 +119,61 @@ export default function NetworkSettings({ state, setState }) {
                 </FormField>
               </ColumnLayout>
 
-              <Box variant="h4">Inbound security group rules</Box>
-              <div className="rule-row">
-                <ColumnLayout columns={4}>
-                  <div>
-                    <Box variant="awsui-key-label">Type</Box>
-                    <div>SSH</div>
-                  </div>
-                  <div>
-                    <Box variant="awsui-key-label">Protocol</Box>
-                    <div>TCP</div>
-                  </div>
-                  <div>
-                    <Box variant="awsui-key-label">Port range</Box>
-                    <div>22</div>
-                  </div>
-                  <FormField label="Source">
-                    <Select
-                      selectedOption={{
-                        value: state.sshSource,
-                        label: state.sshSource,
-                      }}
-                      onChange={(e) =>
-                        setState((s) => ({
-                          ...s,
-                          sshSource: e.detail.selectedOption.value,
-                        }))
-                      }
-                      options={[
-                        { value: 'My IP', label: 'My IP' },
-                        {
-                          value: 'Anywhere (0.0.0.0/0)',
-                          label: 'Anywhere (0.0.0.0/0)',
-                        },
-                        { value: 'Custom', label: 'Custom' },
-                      ]}
-                    />
-                  </FormField>
-                </ColumnLayout>
-              </div>
+              <Checkbox
+                checked={state.allowSsh}
+                onChange={(e) =>
+                  setState((s) => ({ ...s, allowSsh: e.detail.checked }))
+                }
+                description="Helps you connect to your instance with an SSH client."
+              >
+                Allow SSH traffic from
+              </Checkbox>
+              {state.allowSsh && (
+                <div className="rule-row">
+                  <ColumnLayout columns={4}>
+                    <div>
+                      <Box variant="awsui-key-label">Type</Box>
+                      <div>SSH</div>
+                    </div>
+                    <div>
+                      <Box variant="awsui-key-label">Protocol</Box>
+                      <div>TCP</div>
+                    </div>
+                    <div>
+                      <Box variant="awsui-key-label">Port range</Box>
+                      <div>22</div>
+                    </div>
+                    <FormField label="Source">
+                      <Select
+                        selectedOption={{
+                          value: state.sshSource,
+                          label: state.sshSource,
+                        }}
+                        onChange={(e) =>
+                          setState((s) => ({
+                            ...s,
+                            sshSource: e.detail.selectedOption.value,
+                          }))
+                        }
+                        options={[
+                          { value: 'My IP', label: 'My IP' },
+                          {
+                            value: 'Anywhere (0.0.0.0/0)',
+                            label: 'Anywhere (0.0.0.0/0)',
+                          },
+                          { value: 'Custom', label: 'Custom' },
+                        ]}
+                      />
+                    </FormField>
+                  </ColumnLayout>
+                </div>
+              )}
+              {!state.allowSsh && (
+                <Alert type="info">
+                  No inbound rules: nothing can connect to the instance from
+                  outside. You can still reach it with Session Manager.
+                </Alert>
+              )}
               <Button iconName="add-plus">Add security group rule</Button>
             </SpaceBetween>
           )}

@@ -238,3 +238,26 @@ the EC2 README), **Rebuilding**, **What's simulated vs. real**, and the
   with a comment, not `() => {}`.
 - Code that runs in a Web Worker (the Lambda guide's `runtime.js`) must use
   `globalThis`, not `self` — lint rejects `self`.
+
+## Floci real mode and lab mode
+
+Guides marked `floci: true` in `src/data/tracks.ts` can mirror what the
+student creates into Floci running on their machine (see `src/lib/floci.ts`
+and `_shared/floci-bridge.js`). The same guide bundles are the consoles of a
+lab (מעבדה): a lab page embeds them with `?mode=lab`, which keeps their
+guided tour from opening by itself and stops them from scrolling the outer
+page (`_shared/embed-mode.js`).
+
+Real mode per guide:
+
+- **S3**, **Lambda** — everything the console offers.
+- **EC2** — Instances list, launch, instance details, state changes, Modify
+  IAM role, key pairs, and Connect → Session Manager (a shell in the
+  instance, through SSM Run Command). Instances are real containers.
+- **IAM** — the Roles pages only (create with an instance profile for EC2,
+  attach/inline policies, delete with cleanup). Opened by `#/roles` or in a
+  lab; the Users wizard stays a simulation.
+
+Floci is started with `FLOCI_SERVICES_IAM_ENFORCEMENT_ENABLED=true`, so a
+role's policies really decide what an EC2 instance may do. The guides and the
+site's lab checks sign with Floci's `test` key, which is always allowed.
