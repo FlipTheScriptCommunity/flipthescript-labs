@@ -48,6 +48,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # The docker-in-docker feature uses iptables-legacy. Codespaces hosts have its
+      # kernel modules loaded; the Actions runner doesn't.
+      - name: Load legacy iptables modules
+        run: sudo modprobe -a iptable_nat iptable_filter ip6table_nat ip6table_filter
+
       - name: Start the lab container
         run: npx --yes @devcontainers/cli@0 up --workspace-folder . --config "$CONFIG"
 
