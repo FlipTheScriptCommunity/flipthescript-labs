@@ -11,7 +11,10 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
   const config = getAuthConfig();
   const user = config
-    ? await verifySession(request.cookies.get(SESSION_COOKIE)?.value, config.secret)
+    ? await verifySession(
+        request.cookies.get(SESSION_COOKIE)?.value,
+        config.secret,
+      )
     : null;
   return NextResponse.json(
     { configured: config !== null, user },

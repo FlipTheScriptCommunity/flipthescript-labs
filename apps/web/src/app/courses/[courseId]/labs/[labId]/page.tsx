@@ -66,7 +66,9 @@ export default async function LabPage({ params }: LabPageProps) {
           <section className="mx-auto max-w-3xl space-y-8 px-6 pb-16">
             <div className="rounded-xl border border-primary/40 bg-card p-6 text-center sm:p-8">
               <Suspense
-                fallback={<div className="mx-auto h-11 w-56 animate-pulse rounded-lg bg-muted" />}
+                fallback={
+                  <div className="mx-auto h-11 w-56 animate-pulse rounded-lg bg-muted" />
+                }
               >
                 <CodespaceLauncher
                   returnTo={`/courses/${course.id}/labs/${lab.id}`}
@@ -99,7 +101,10 @@ export default async function LabPage({ params }: LabPageProps) {
           </section>
         ) : lab.embedPath ? (
           <section className="mx-auto max-w-7xl px-6 pb-16">
-            <LabEmbed src={lab.embedPath} title={`${lab.title} — Interactive lab`} />
+            <LabEmbed
+              src={lab.embedPath}
+              title={`${lab.title} — Interactive lab`}
+            />
           </section>
         ) : (
           <section className="mx-auto max-w-4xl px-6 pb-16 text-center">

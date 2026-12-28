@@ -26,7 +26,11 @@ export function UserMenu() {
 
   const { user } = session;
   return (
-    <form action="/auth/logout" method="post" className="flex items-center gap-2">
+    <form
+      action="/auth/logout"
+      method="post"
+      className="flex items-center gap-2"
+    >
       <input type="hidden" name="returnTo" value={pathname} />
       <img
         src={`${user.avatarUrl}${user.avatarUrl.includes('?') ? '&' : '?'}s=64`}
@@ -34,7 +38,13 @@ export function UserMenu() {
         title={`@${user.login}`}
         className="size-8 rounded-full border border-border"
       />
-      <Button type="submit" variant="ghost" size="icon" aria-label="התנתקות" title="התנתקות">
+      <Button
+        type="submit"
+        variant="ghost"
+        size="icon"
+        aria-label="התנתקות"
+        title="התנתקות"
+      >
         <LogOutIcon />
       </Button>
     </form>

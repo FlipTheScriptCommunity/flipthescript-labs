@@ -22,7 +22,9 @@ interface GitHubUser {
 export async function GET(request: NextRequest) {
   const config = getAuthConfig();
   const params = request.nextUrl.searchParams;
-  const returnTo = safeReturnTo(request.cookies.get(OAUTH_RETURN_COOKIE)?.value);
+  const returnTo = safeReturnTo(
+    request.cookies.get(OAUTH_RETURN_COOKIE)?.value,
+  );
   const expectedState = request.cookies.get(OAUTH_STATE_COOKIE)?.value;
 
   const finish = (path: string) => {
@@ -44,16 +46,25 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const tokenResponse = await fetch('https://github.com/login/oauth/access_token', {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        client_id: config.clientId,
-        client_secret: config.clientSecret,
-        code,
-        redirect_uri: new URL('/auth/github/callback', request.url).toString(),
-      }),
-    });
+    const tokenResponse = await fetch(
+      'https://github.com/login/oauth/access_token',
+      {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          client_id: config.clientId,
+          client_secret: config.clientSecret,
+          code,
+          redirect_uri: new URL(
+            '/auth/github/callback',
+            request.url,
+          ).toString(),
+        }),
+      },
+    );
     const token = (await tokenResponse.json()) as { access_token?: string };
     if (!token.access_token) return failed();
 
@@ -70,7 +81,12 @@ export async function GET(request: NextRequest) {
 
     // The access token is not stored: the session only needs the profile.
     const session = await signSession(
-      { id: user.id, login: user.login, name: user.name, avatarUrl: user.avatar_url },
+      {
+        id: user.id,
+        login: user.login,
+        name: user.name,
+        avatarUrl: user.avatar_url,
+      },
       config.secret,
     );
     const response = finish(returnTo);

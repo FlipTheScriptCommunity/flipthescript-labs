@@ -32,7 +32,10 @@ const decoder = new TextDecoder();
 function toBase64Url(bytes: Uint8Array): string {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return btoa(binary)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 }
 
 function fromBase64Url(value: string): Uint8Array<ArrayBuffer> {
@@ -89,8 +92,11 @@ export async function verifySession(
     );
     if (!valid) return null;
 
-    const payload = JSON.parse(decoder.decode(fromBase64Url(body))) as SessionPayload;
-    if (typeof payload.exp !== 'number' || payload.exp * 1000 <= now) return null;
+    const payload = JSON.parse(
+      decoder.decode(fromBase64Url(body)),
+    ) as SessionPayload;
+    if (typeof payload.exp !== 'number' || payload.exp * 1000 <= now)
+      return null;
 
     return {
       id: payload.id,
@@ -113,7 +119,12 @@ export function randomToken(bytes = 24): string {
  * the login flow can't be turned into an open redirect (`//evil.com`, `/\evil.com`).
  */
 export function safeReturnTo(value: string | null | undefined): string {
-  if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) {
+  if (
+    !value ||
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    value.startsWith('/\\')
+  ) {
     return '/';
   }
   return value;

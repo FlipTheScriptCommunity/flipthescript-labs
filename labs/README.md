@@ -4,8 +4,8 @@ Hands-on labs that run in the **student's own GitHub Codespace** (their free
 120 core-hours/month), with [Floci](https://github.com/floci-io/floci) emulating
 AWS locally. No cloud account is involved and the labs cost us nothing.
 
-| Lab | Folder |
-|---|---|
+| Lab                                                                     | Folder                 |
+| ----------------------------------------------------------------------- | ---------------------- |
 | Serverless order pipeline: S3 → SQS → Lambda → DynamoDB, then Terraform | `serverless-pipeline/` |
 
 Student-facing text is Hebrew only. Maintainer docs (this file) are English.

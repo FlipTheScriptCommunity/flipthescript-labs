@@ -18,12 +18,17 @@ interface CodespaceLauncherProps {
  * the student's own GitHub account. If GitHub sign-in isn't configured on this
  * deployment (e.g. local dev without secrets), the lab still opens directly.
  */
-export function CodespaceLauncher({ returnTo, codespaceUrl }: CodespaceLauncherProps) {
+export function CodespaceLauncher({
+  returnTo,
+  codespaceUrl,
+}: CodespaceLauncherProps) {
   const session = useSession();
   const loginFailed = useSearchParams()?.get('login') === 'failed';
 
   if (session.status === 'loading') {
-    return <div className="mx-auto h-11 w-56 animate-pulse rounded-lg bg-muted" />;
+    return (
+      <div className="mx-auto h-11 w-56 animate-pulse rounded-lg bg-muted" />
+    );
   }
 
   const needsLogin = session.configured && !session.user;
@@ -31,7 +36,11 @@ export function CodespaceLauncher({ returnTo, codespaceUrl }: CodespaceLauncherP
   return (
     <div className="flex flex-col items-center gap-3">
       {needsLogin ? (
-        <Button size="lg" className="h-11 px-6 text-base" render={<a href={loginHref(returnTo)} />}>
+        <Button
+          size="lg"
+          className="h-11 px-6 text-base"
+          render={<a href={loginHref(returnTo)} />}
+        >
           <GitHubIcon className="size-5" />
           התחברות עם GitHub כדי להתחיל
         </Button>
@@ -39,7 +48,9 @@ export function CodespaceLauncher({ returnTo, codespaceUrl }: CodespaceLauncherP
         <Button
           size="lg"
           className="h-11 px-6 text-base"
-          render={<a href={codespaceUrl} target="_blank" rel="noopener noreferrer" />}
+          render={
+            <a href={codespaceUrl} target="_blank" rel="noopener noreferrer" />
+          }
         >
           <ExternalLinkIcon className="size-5" />
           פתיחת המעבדה
@@ -52,15 +63,17 @@ export function CodespaceLauncher({ returnTo, codespaceUrl }: CodespaceLauncherP
         </p>
       )}
       {loginFailed && (
-        <p className="text-sm text-destructive">ההתחברות ל-GitHub לא הצליחה. נסו שוב.</p>
+        <p className="text-sm text-destructive">
+          ההתחברות ל-GitHub לא הצליחה. נסו שוב.
+        </p>
       )}
       <p className="max-w-md text-sm text-muted-foreground text-balance">
-        ⏳ ההפעלה הראשונה לוקחת כמה דקות, ובזמן הזה החלון של VS Code יכול להיראות ריק. זה תקין. בפעמים
-        הבאות זה מהיר יותר.
+        ⏳ ההפעלה הראשונה לוקחת כמה דקות, ובזמן הזה החלון של VS Code יכול
+        להיראות ריק. זה תקין. בפעמים הבאות זה מהיר יותר.
       </p>
       <p className="max-w-md text-xs text-muted-foreground text-balance">
-        המעבדה נפתחת ב-GitHub Codespaces בחשבון שלכם, ומשתמשת במכסה החינמית שלו: 120 שעות ליבה בחודש.
-        מעבדה שלמה לוקחת בערך 2 עד 4 מהן.
+        המעבדה נפתחת ב-GitHub Codespaces בחשבון שלכם, ומשתמשת במכסה החינמית שלו:
+        120 שעות ליבה בחודש. מעבדה שלמה לוקחת בערך 2 עד 4 מהן.
       </p>
     </div>
   );

@@ -69,7 +69,8 @@ export const courses: Course[] = [
         ],
         codespace: {
           repo: 'ben-levi/flipthescript-labs',
-          devcontainerPath: '.devcontainer/serverless-pipeline/devcontainer.json',
+          devcontainerPath:
+            '.devcontainer/serverless-pipeline/devcontainer.json',
         },
         challenges: [
           'דלי S3 עם ניהול גרסאות',
@@ -85,7 +86,9 @@ export const courses: Course[] = [
 ];
 
 /** "Create codespace" link; quickstart=1 resumes the student's existing one. */
-export function getCodespaceUrl(codespace: NonNullable<Lab['codespace']>): string {
+export function getCodespaceUrl(
+  codespace: NonNullable<Lab['codespace']>,
+): string {
   const ref = codespace.ref ? `/tree/${codespace.ref}` : '';
   const url = new URL(`https://codespaces.new/${codespace.repo}${ref}`);
   url.searchParams.set('quickstart', '1');
@@ -99,9 +102,6 @@ export function getCourseById(courseId: string): Course | undefined {
   return courses.find((course) => course.id === courseId);
 }
 
-export function getLabById(
-  courseId: string,
-  labId: string,
-): Lab | undefined {
+export function getLabById(courseId: string, labId: string): Lab | undefined {
   return getCourseById(courseId)?.labs.find((lab) => lab.id === labId);
 }

@@ -21,16 +21,19 @@ export function useSession(): SessionState {
     let cancelled = false;
     fetch('/auth/me', { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
-      .then((data: { configured: boolean; user: SessionUser | null } | null) => {
-        if (cancelled) return;
-        setState({
-          status: 'ready',
-          configured: data?.configured ?? false,
-          user: data?.user ?? null,
-        });
-      })
+      .then(
+        (data: { configured: boolean; user: SessionUser | null } | null) => {
+          if (cancelled) return;
+          setState({
+            status: 'ready',
+            configured: data?.configured ?? false,
+            user: data?.user ?? null,
+          });
+        },
+      )
       .catch(() => {
-        if (!cancelled) setState({ status: 'ready', configured: false, user: null });
+        if (!cancelled)
+          setState({ status: 'ready', configured: false, user: null });
       });
     return () => {
       cancelled = true;
