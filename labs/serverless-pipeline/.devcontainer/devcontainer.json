@@ -21,7 +21,7 @@
   "remoteEnv": {
     "PATH": "${containerEnv:PATH}:${containerWorkspaceFolder}/.lab/bin"
   },
-  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "onCreateCommand": "bash .devcontainer/on-create.sh",
   "postStartCommand": "bash .devcontainer/post-start.sh",
   "customizations": {
     "codespaces": {

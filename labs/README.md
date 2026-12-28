@@ -12,9 +12,13 @@ Student-facing text is Hebrew only. Maintainer docs (this file) are English.
 
 ## How a lab works
 
-- `.devcontainer/` boots Python 3.12 + Docker-in-Docker + AWS CLI v2 + Terraform,
-  then `post-start.sh` runs Floci (pinned image, persistent volume `floci-data`)
-  and pre-pulls the Lambda Python runtime.
+- `.devcontainer/` boots Python 3.12 + Docker-in-Docker + AWS CLI v2 + Terraform.
+  `on-create.sh` installs the Python packages before the first terminal opens.
+- `post-start.sh` starts `.lab/boot.py` in the background and returns at once.
+  It pulls and runs Floci (pinned image, persistent volume `floci-data`), then
+  pre-pulls the Lambda Python runtime. Every new terminal runs `lab welcome`,
+  which shows a 0–100 progress bar until Floci answers. Log:
+  `/tmp/fts-lab-boot/boot.log`.
 - `.lab/bin/lab` is the student CLI (`status`, `show`, `hint`, `check`,
   `doctor`, `reset-cloud`). Checks read Floci state with boto3; challenges 3
   and 5 also run real end-to-end probes under `lab-check/` and clean up.
@@ -24,6 +28,15 @@ Student-facing text is Hebrew only. Maintainer docs (this file) are English.
   order with `python-bidi`. Set `LAB_BIDI=0` in a bidi-capable terminal.
   Avoid parentheses and arrows in Hebrew CLI strings: python-bidi doesn't
   mirror them.
+
+## Prebuilt image
+
+`images/serverless-pipeline/` holds the tools the lab needs, and
+`.github/workflows/lab-image.yml` publishes them as
+`ghcr.io/<owner>/lab-serverless-pipeline`. The labs do **not** use it yet. Once
+the image is published and its package visibility is set to public, replace
+`build` and `features` in both lab `devcontainer.json` files with
+`"image": "ghcr.io/<owner>/lab-serverless-pipeline:latest"`.
 
 ## Publishing a lab
 

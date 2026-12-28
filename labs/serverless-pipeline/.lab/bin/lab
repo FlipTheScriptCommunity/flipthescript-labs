@@ -16,6 +16,10 @@ from pathlib import Path
 
 ROOT = Path(os.environ.get("LAB_ROOT") or Path(__file__).resolve().parents[2])
 STATE_FILE = ROOT / ".lab-state" / "progress.json"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import boot  # noqa: E402
+
 ENDPOINT = os.environ.get("AWS_ENDPOINT_URL", "http://localhost:4566")
 REGION = os.environ.get("AWS_DEFAULT_REGION", "us-east-1")
 
@@ -59,6 +63,54 @@ def code(text):
     """פקודה או קוד — מודפס כמו שהוא, בלי היפוך כיווניות."""
     for line in text.split("\n"):
         print(_c("36", "    " + line))
+
+
+# --------------------------------------------------------------- startup ---
+def _bar(pct, stage, width=30):
+    full = pct * width // 100
+    return (_c("36", "█" * full) + _c("2", "░" * (width - full))
+            + f" {pct:>3}%  " + rtl(stage))
+
+
+def wait_for_floci():
+    """מציג פס התקדמות עד ש-Floci מוכן. מחזיר False אם ההפעלה נכשלה."""
+    if boot.healthy():
+        return True
+    if not boot.running():
+        boot.spawn()
+        time.sleep(0.5)  # שלא נקרא מצב ישן מהפעלה קודמת
+    tty = sys.stdout.isatty()
+    last = None
+    idle_since = None
+    while True:
+        st = boot.read_status()
+        alive = boot.running()
+        ready = not alive and boot.healthy()
+        if ready:
+            st = {"pct": 100, "stage": "הכול מוכן", "error": None}
+        line = _bar(min(st["pct"], 100 if ready else 99), st["stage"])
+        if tty:
+            print("\r\033[K" + line, end="", flush=True)
+        elif st["stage"] != last:
+            print(line, flush=True)
+        last = st["stage"]
+        if ready:
+            break
+        if alive:
+            idle_since = None
+        else:
+            idle_since = idle_since or time.monotonic()
+            if time.monotonic() - idle_since > 5:
+                break
+        time.sleep(0.2)
+    if tty:
+        print()
+    if not ready:
+        say("✘ ההפעלה של Floci נכשלה. הריצו lab doctor כדי לנסות שוב.", "31")
+        if st.get("error"):
+            print(_c("2", st["error"]))
+        print(_c("2", str(boot.LOG_FILE)))
+    return ready
 
 
 # ----------------------------------------------------------- challenges ---
@@ -469,6 +521,8 @@ def cmd_hint(st, arg=None):
 def cmd_check(st, arg=None):
     n = pick(st, arg)
     ch = challenge(n)
+    if not wait_for_floci():
+        sys.exit(1)
     say(f"בודק את אתגר {n}: {ch['title']}", "1")
     try:
         c = clients()
@@ -498,8 +552,6 @@ def cmd_check(st, arg=None):
 
 
 def cmd_doctor(_st, _arg=None):
-    import urllib.request
-
     ok = True
     for tool in ("docker", "aws", "terraform"):
         if shutil.which(tool):
@@ -507,16 +559,10 @@ def cmd_doctor(_st, _arg=None):
         else:
             ok = False
             say(f"  ✘ {tool} לא נמצא", "31")
-    try:
-        with urllib.request.urlopen(f"{ENDPOINT}/_localstack/health", timeout=3) as r:
-            r.read()
+    if wait_for_floci():
         say(f"  ✔ Floci זמין בכתובת {ENDPOINT}", "32")
-    except Exception:
+    else:
         ok = False
-        say(f"  ✘ Floci לא עונה בכתובת {ENDPOINT}. מפעיל אותו מחדש…", "31")
-        start = ROOT / ".devcontainer" / "post-start.sh"
-        if start.exists():
-            subprocess.run(["bash", str(start)], check=False)
     sys.exit(0 if ok else 1)
 
 
@@ -534,7 +580,8 @@ def cmd_reset_cloud(_st, arg=None):
     tf = ROOT / "terraform"
     for f in ("terraform.tfstate", "terraform.tfstate.backup"):
         (tf / f).unlink(missing_ok=True)
-    subprocess.run(["bash", str(ROOT / ".devcontainer" / "post-start.sh")], check=False)
+    if not wait_for_floci():
+        sys.exit(1)
     say("✔ הענן המקומי אופס ומוכן מחדש.", "32")
 
 
@@ -542,6 +589,15 @@ def cmd_welcome(st, _arg=None):
     say("ברוכים הבאים ל-FlipTheScript Labs 👋", "1")
     say("Floci מדמה את AWS כאן בסביבה, בלי חשבון ובלי עלות.")
     say()
+    if not boot.healthy():
+        say("מכינים את הסביבה ברקע. בפעם הראשונה זה לוקח קצת יותר זמן.", "33")
+        say("לא רוצים לחכות? לחצו Ctrl+C, וההכנה תמשיך ברקע.", "2")
+        try:
+            wait_for_floci()
+        except KeyboardInterrupt:
+            print()
+            say("ההכנה ממשיכה ברקע. הריצו lab doctor כדי לראות את ההתקדמות.", "33")
+        say()
     cmd_status(st)
 
 
@@ -573,7 +629,11 @@ def main(argv):
         say(f"פקודה לא מוכרת: {name}", "31")
         cmd_help()
         return 2
-    fn(load_state(), argv[1] if len(argv) > 1 else None)
+    try:
+        fn(load_state(), argv[1] if len(argv) > 1 else None)
+    except KeyboardInterrupt:
+        print()
+        return 130
     return 0
 
 

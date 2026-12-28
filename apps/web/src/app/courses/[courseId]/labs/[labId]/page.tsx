@@ -10,8 +10,8 @@ import { getCodespaceUrl, getCourseById, getLabById } from '@/data/courses';
 const codespaceSteps = [
   'מתחברים עם GitHub. אם אין לכם חשבון, אפשר לפתוח אחד בחינם באותו מסך.',
   'לוחצים על "פתיחת המעבדה", ובחלון החדש על Create codespace.',
-  'אחרי כדקה נפתחת סביבת עבודה בדפדפן, עם טרמינל ועם AWS מדומה שכבר רץ.',
-  'פותחים טרמינל, מקלידים lab show ומתחילים. lab check בודק כל אתגר.',
+  'אחרי כמה דקות נפתחת סביבת עבודה בדפדפן. פס התקדמות בטרמינל מראה מתי AWS המדומה מוכן.',
+  'כשהפס מגיע ל-100%, מקלידים lab show ומתחילים. lab check בודק כל אתגר.',
 ];
 
 interface LabPageProps {

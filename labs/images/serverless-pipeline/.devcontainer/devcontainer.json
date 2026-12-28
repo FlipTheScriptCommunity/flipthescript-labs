@@ -1,0 +1,11 @@
+// Source of the prebuilt lab image, published by .github/workflows/lab-image.yml.
+// Students never open this config; the lab's own devcontainer.json is separate.
+{
+  "name": "FlipTheScript Labs · Serverless Pipeline (image source)",
+  "build": { "dockerfile": "Dockerfile" },
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/aws-cli:1": {},
+    "ghcr.io/devcontainers/features/terraform:1": {}
+  }
+}

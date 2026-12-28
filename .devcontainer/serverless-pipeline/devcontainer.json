@@ -25,7 +25,7 @@
   "remoteEnv": {
     "PATH": "${containerEnv:PATH}:/workspaces/flipthescript-labs/labs/serverless-pipeline/.lab/bin"
   },
-  "postCreateCommand": "bash /workspaces/flipthescript-labs/labs/serverless-pipeline/.devcontainer/post-create.sh",
+  "onCreateCommand": "bash /workspaces/flipthescript-labs/labs/serverless-pipeline/.devcontainer/on-create.sh",
   "postStartCommand": "bash /workspaces/flipthescript-labs/labs/serverless-pipeline/.devcontainer/post-start.sh",
   "customizations": {
     "codespaces": {

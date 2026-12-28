@@ -1,0 +1,39 @@
+name: Lab image
+
+# Builds the serverless-pipeline dev container once and publishes it to GHCR, so
+# a student's Codespace downloads it instead of installing every tool.
+
+on:
+  push:
+    branches:
+      - main
+      - claude/admiring-turing-0abuku # until the lab is merged
+    paths:
+      - 'labs/images/serverless-pipeline/**'
+      - '.github/workflows/lab-image.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: lab-image
+  cancel-in-progress: true
+
+jobs:
+  serverless-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/lab-serverless-pipeline"
+          npx --yes @devcontainers/cli@0 build \
+            --workspace-folder labs/images/serverless-pipeline \
+            --image-name "$image:latest" \
+            --push

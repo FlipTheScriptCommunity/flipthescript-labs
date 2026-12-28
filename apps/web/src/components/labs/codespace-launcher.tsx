@@ -54,6 +54,10 @@ export function CodespaceLauncher({ returnTo, codespaceUrl }: CodespaceLauncherP
       {loginFailed && (
         <p className="text-sm text-destructive">ההתחברות ל-GitHub לא הצליחה. נסו שוב.</p>
       )}
+      <p className="max-w-md text-sm text-muted-foreground text-balance">
+        ⏳ ההפעלה הראשונה לוקחת כמה דקות, ובזמן הזה החלון של VS Code יכול להיראות ריק. זה תקין. בפעמים
+        הבאות זה מהיר יותר.
+      </p>
       <p className="max-w-md text-xs text-muted-foreground text-balance">
         המעבדה נפתחת ב-GitHub Codespaces בחשבון שלכם, ומשתמשת במכסה החינמית שלו: 120 שעות ליבה בחודש.
         מעבדה שלמה לוקחת בערך 2 עד 4 מהן.
