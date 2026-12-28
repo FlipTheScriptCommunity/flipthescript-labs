@@ -9,7 +9,8 @@ on:
       - main
       - claude/admiring-turing-0abuku # until the lab is merged
     paths:
-      - 'labs/images/serverless-pipeline/**'
+      - 'labs/**'
+      - '.devcontainer/**'
       - '.github/workflows/lab-image.yml'
   workflow_dispatch:
 
@@ -37,3 +38,21 @@ jobs:
             --workspace-folder labs/images/serverless-pipeline \
             --image-name "$image:latest" \
             --push
+
+  # Opens the lab exactly as a Codespace does and solves challenges 1-5 in it.
+  smoke-test:
+    needs: serverless-pipeline
+    runs-on: ubuntu-latest
+    env:
+      CONFIG: .devcontainer/serverless-pipeline/devcontainer.json
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Start the lab container
+        run: npx --yes @devcontainers/cli@0 up --workspace-folder . --config "$CONFIG"
+
+      - name: Wait for Floci
+        run: npx --yes @devcontainers/cli@0 exec --workspace-folder . --config "$CONFIG" bash -c 'lab welcome && lab doctor'
+
+      - name: Solve challenges 1-5
+        run: npx --yes @devcontainers/cli@0 exec --workspace-folder . --config "$CONFIG" bash /workspaces/flipthescript-labs/labs/tools/e2e-serverless-pipeline.sh

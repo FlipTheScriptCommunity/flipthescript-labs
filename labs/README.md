@@ -31,12 +31,11 @@ Student-facing text is Hebrew only. Maintainer docs (this file) are English.
 
 ## Prebuilt image
 
-`images/serverless-pipeline/` holds the tools the lab needs, and
+`images/serverless-pipeline/` holds the tools the lab needs.
 `.github/workflows/lab-image.yml` publishes them as
-`ghcr.io/<owner>/lab-serverless-pipeline`. The labs do **not** use it yet. Once
-the image is published and its package visibility is set to public, replace
-`build` and `features` in both lab `devcontainer.json` files with
-`"image": "ghcr.io/<owner>/lab-serverless-pipeline:latest"`.
+`ghcr.io/ben-levi/lab-serverless-pipeline` and then smoke-tests the lab in it.
+The package must stay **public**, or students' Codespaces can't pull it. If the
+repo moves to another owner, update `image` in both lab `devcontainer.json` files.
 
 ## Publishing a lab
 
