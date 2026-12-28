@@ -589,19 +589,18 @@ def cmd_welcome(st, _arg=None):
     say("ברוכים הבאים ל-FlipTheScript Labs 👋", "1")
     say("Floci מדמה את AWS כאן בסביבה, בלי חשבון ובלי עלות.")
     say()
-    if not boot.healthy():
-        say("מכינים את הסביבה ברקע. בפעם הראשונה זה לוקח קצת יותר זמן.", "33")
-        say("לא רוצים לחכות? לחצו Ctrl+C, וההכנה תמשיך ברקע.", "2")
-        try:
-            wait_for_floci()
-        except KeyboardInterrupt:
-            print()
-            say("ההכנה ממשיכה ברקע. הריצו lab doctor כדי לראות את ההתקדמות.", "33")
-    else:
-        # Floci לרוב מוכן עוד לפני שהטרמינל נפתח; מראים שההכנה הסתיימה
-        print(_bar(100, "הכול מוכן"))
-    say()
     cmd_status(st)
+    say()
+    # הפס אחרון, צמוד לשורת הפקודה: הטרמינל נמוך, ומה שלמעלה נגלל החוצה
+    if boot.healthy():
+        print(_bar(100, "הכול מוכן"))
+        return
+    say("מכינים את הסביבה. אפשר לדלג עם Ctrl+C, וההכנה תמשיך ברקע.", "33")
+    try:
+        wait_for_floci()
+    except KeyboardInterrupt:
+        print()
+        say("ההכנה ממשיכה ברקע. הריצו lab doctor כדי לראות את ההתקדמות.", "33")
 
 
 def cmd_help(_st=None, _arg=None):
