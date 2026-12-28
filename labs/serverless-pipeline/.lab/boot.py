@@ -104,10 +104,10 @@ def docker(*args, check=False):
 def wait_for_docker(p):
     p.set(1, "מפעיל את Docker")
     start = time.monotonic()
-    while docker("info").returncode != 0:
+    while (info := docker("info")).returncode != 0:
         waited = time.monotonic() - start
         if waited > DOCKER_TIMEOUT:
-            raise RuntimeError("Docker did not start")
+            raise RuntimeError(f"Docker did not start: {info.stdout.strip()[-250:]}")
         p.set(1 + 9 * waited / DOCKER_TIMEOUT)
         time.sleep(1)
     p.set(10)

@@ -52,7 +52,14 @@ jobs:
         run: npx --yes @devcontainers/cli@0 up --workspace-folder . --config "$CONFIG"
 
       - name: Wait for Floci
-        run: npx --yes @devcontainers/cli@0 exec --workspace-folder . --config "$CONFIG" bash -c 'lab welcome && lab doctor'
+        run: npx --yes @devcontainers/cli@0 exec --workspace-folder . --config "$CONFIG" lab doctor
 
       - name: Solve challenges 1-5
         run: npx --yes @devcontainers/cli@0 exec --workspace-folder . --config "$CONFIG" bash /workspaces/flipthescript-labs/labs/tools/e2e-serverless-pipeline.sh
+
+      - name: Diagnostics
+        if: failure()
+        run: |
+          npx --yes @devcontainers/cli@0 exec --workspace-folder . --config "$CONFIG" bash -c '
+            id; ls -l /var/run/docker.sock; docker info 2>&1 | tail -5
+            sudo tail -40 /tmp/dockerd.log; cat /tmp/fts-lab-boot/boot.log'
