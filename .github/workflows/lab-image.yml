@@ -55,7 +55,8 @@ jobs:
 
       - name: Point the lab at the candidate image
         run: |
-          sed -i "s#lab-serverless-pipeline:latest#lab-serverless-pipeline:$GITHUB_SHA#" "$CONFIG"
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/lab-serverless-pipeline:$GITHUB_SHA"
+          sed -i "s#ghcr.io/[^\"]*lab-serverless-pipeline:latest#$image#" "$CONFIG"
           grep "$GITHUB_SHA" "$CONFIG"
 
       - name: Start the lab container
