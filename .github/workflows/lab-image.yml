@@ -36,10 +36,10 @@ jobs:
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/lab-serverless-pipeline"
           npx --yes @devcontainers/cli@0 build \
             --workspace-folder labs/images/serverless-pipeline \
-            --image-name "$image:latest" \
+            --image-name "$image:$GITHUB_SHA" \
             --push
 
-  # Opens the lab exactly as a Codespace does and solves challenges 1-5 in it.
+  # Opens the candidate image exactly as a Codespace does and solves challenges 1-5 in it.
   smoke-test:
     needs: serverless-pipeline
     runs-on: ubuntu-latest
@@ -52,6 +52,11 @@ jobs:
       # kernel modules loaded; the Actions runner doesn't.
       - name: Load legacy iptables modules
         run: sudo modprobe -a iptable_nat iptable_filter ip6table_nat ip6table_filter
+
+      - name: Point the lab at the candidate image
+        run: |
+          sed -i "s#lab-serverless-pipeline:latest#lab-serverless-pipeline:$GITHUB_SHA#" "$CONFIG"
+          grep "$GITHUB_SHA" "$CONFIG"
 
       - name: Start the lab container
         run: npx --yes @devcontainers/cli@0 up --workspace-folder . --config "$CONFIG"
@@ -68,3 +73,16 @@ jobs:
           npx --yes @devcontainers/cli@0 exec --workspace-folder . --config "$CONFIG" bash -c '
             id; ls -l /var/run/docker.sock; docker info 2>&1 | tail -5
             sudo tail -40 /tmp/dockerd.log; cat /tmp/fts-lab-boot/boot.log'
+
+  # Students only ever get an image that passed the smoke test.
+  promote:
+    needs: smoke-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Tag as latest
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/lab-serverless-pipeline"
+          docker buildx imagetools create --tag "$image:latest" "$image:$GITHUB_SHA"

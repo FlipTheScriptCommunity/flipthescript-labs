@@ -597,7 +597,10 @@ def cmd_welcome(st, _arg=None):
         except KeyboardInterrupt:
             print()
             say("ההכנה ממשיכה ברקע. הריצו lab doctor כדי לראות את ההתקדמות.", "33")
-        say()
+    else:
+        # Floci לרוב מוכן עוד לפני שהטרמינל נפתח; מראים שההכנה הסתיימה
+        print(_bar(100, "הכול מוכן"))
+    say()
     cmd_status(st)
 
 

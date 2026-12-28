@@ -33,7 +33,8 @@ Student-facing text is Hebrew only. Maintainer docs (this file) are English.
 
 `images/serverless-pipeline/` holds the tools the lab needs.
 `.github/workflows/lab-image.yml` publishes them as
-`ghcr.io/ben-levi/lab-serverless-pipeline` and then smoke-tests the lab in it.
+`ghcr.io/ben-levi/lab-serverless-pipeline`, smoke-tests the lab in it, and only
+then moves `latest`. Keep it small: its download is most of the first wait.
 The package must stay **public**, or students' Codespaces can't pull it. If the
 repo moves to another owner, update `image` in both lab `devcontainer.json` files.
 
