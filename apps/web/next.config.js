@@ -51,6 +51,11 @@ const nextConfig = {
         permanent: true,
       },
       { source: '/courses', destination: '/tracks', permanent: true },
+      // Bare index URLs. These must come before `/labs/:path*`: on Cloudflare
+      // (OpenNext) an empty `:path*` is not filled in, and visitors were sent
+      // to the literal URL `/guides/:path*`.
+      { source: '/labs', destination: '/tracks', permanent: true },
+      { source: '/guides', destination: '/tracks', permanent: true },
       {
         source: '/labs/:path*',
         destination: '/guides/:path*',
