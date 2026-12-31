@@ -56,3 +56,6 @@ The "Open lab" link is
 that `lab check N` fails, applies the reference solution, and asserts that it
 passes. Run it inside a lab Codespace (or anywhere with Docker, AWS CLI v2 and
 `pip install boto3 python-bidi`) when you bump the Floci image.
+
+For a manual test with photos, see
+[how to test the Serverless Pipeline lab](docs/serverless-pipeline/testing.md).
