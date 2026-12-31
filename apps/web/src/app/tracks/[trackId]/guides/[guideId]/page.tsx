@@ -57,7 +57,7 @@ export default async function GuidePage({ params }: GuidePageProps) {
           <section className="mx-auto max-w-7xl px-6 pb-16">
             <GuideEmbed
               src={guide.embedPath}
-              title={`${guide.title} — Interactive guide`}
+              title={`${guide.title} — הדרכה אינטראקטיבית`}
               floci={guide.floci}
             />
           </section>

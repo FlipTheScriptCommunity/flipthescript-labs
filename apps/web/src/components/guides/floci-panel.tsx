@@ -94,7 +94,7 @@ export function FlociPanel({
 
         <div className="min-w-0 flex-1">
           <p className="font-bold">
-            AWS אמיתי על המחשב שלך{' '}
+            AWS מקומי על המחשב שלכם{' '}
             <span className="font-normal text-muted-foreground">(Floci)</span>
           </p>
           <StatusLine status={status} />
@@ -169,7 +169,7 @@ export function FlociPanel({
                   href={FLOCI_INTRO_HREF}
                   className="text-[#2A8BF2] hover:underline"
                 >
-                  למדריך ההיכרות
+                  להדרכת ההיכרות
                 </Link>
               </li>
             </ol>

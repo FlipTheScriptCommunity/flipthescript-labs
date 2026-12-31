@@ -20,7 +20,15 @@ function GuideGrid({ trackId, guides }: { trackId: string; guides: Guide[] }) {
           href={`/tracks/${trackId}/guides/${guide.id}`}
           className={cardClassName}
         >
-          <h3 className="text-lg font-bold">{guide.title}</h3>
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="text-lg font-bold">{guide.title}</h3>
+            {/* Same condition as the guide page's "coming soon" placeholder. */}
+            {!guide.embedPath && (
+              <span className="shrink-0 rounded-full border border-primary px-2.5 py-0.5 text-xs font-bold text-primary">
+                בקרוב
+              </span>
+            )}
+          </div>
           <p className="mt-2 text-sm text-muted-foreground">{guide.summary}</p>
         </Link>
       ))}
@@ -72,7 +80,7 @@ export default async function TrackPage({ params }: TrackPageProps) {
         <section className="mx-auto max-w-6xl px-6 py-8">
           <h2 className="text-xl font-bold">הדרכות</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            יוצרים את השירותים הבסיסיים צעד אחר צעד, בסימולציה של מסוף AWS.
+            לומדים כל נושא צעד אחר צעד, בהדרכות אינטראקטיביות.
           </p>
           <GuideGrid trackId={track.id} guides={track.guides} />
         </section>
@@ -90,8 +98,8 @@ export default async function TrackPage({ params }: TrackPageProps) {
         <section className="mx-auto max-w-6xl px-6 pt-8 pb-16">
           <h2 className="text-xl font-bold">מעבדות</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            אתגרים שמחברים כמה שירותים יחד, על סביבת Floci מקומית, עם בדיקה
-            אוטומטית של הפתרון.
+            אתגרים שמחברים כמה נושאים יחד, בסביבה מקומית, עם בדיקה אוטומטית של
+            הפתרון.
           </p>
           {track.labs.length > 0 ? (
             <LabGrid trackId={track.id} labs={track.labs} />

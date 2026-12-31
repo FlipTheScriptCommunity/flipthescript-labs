@@ -4,7 +4,7 @@ import { SiteFooter } from '@/components/marketing/site-footer';
 import { tracks } from '@/data/tracks';
 
 export const metadata = {
-  title: 'מסלולים | FlipTheScript Labs',
+  title: 'הדרכות | FlipTheScript Labs',
 };
 
 export default function TracksPage() {
@@ -14,11 +14,11 @@ export default function TracksPage() {
       <main>
         <section className="mx-auto max-w-4xl px-6 pt-20 pb-8 text-center">
           <h1 className="text-4xl font-black text-balance sm:text-5xl">
-            מסלולים
+            הדרכות
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground text-balance">
-            מתחילים בהדרכות צעד אחר צעד ב-DevOps וב-AWS, ובהמשך עוברים לאתגרים
-            מעשיים.
+            מתחילים בהדרכות צעד אחר צעד ב-DevOps וב-AWS, וממשיכים למעבדות מעשיות
+            עם בדיקה אוטומטית.
           </p>
         </section>
 
@@ -36,6 +36,7 @@ export default function TracksPage() {
                 </p>
                 <p className="mt-4 text-xs font-medium text-muted-foreground">
                   {track.guides.length + track.setup.length} הדרכות
+                  {track.labs.length > 0 && ` · ${track.labs.length} מעבדות`}
                 </p>
               </Link>
             ))}
