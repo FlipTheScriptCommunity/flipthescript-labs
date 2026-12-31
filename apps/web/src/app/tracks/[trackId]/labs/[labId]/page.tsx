@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SiteHeader } from '@/components/marketing/site-header';
 import { SiteFooter } from '@/components/marketing/site-footer';
+import { CodespaceLab } from '@/components/labs/codespace-lab';
 import { LabWorkspace } from '@/components/labs/lab-workspace';
 import { getLabById, getTrackById } from '@/data/tracks';
 
@@ -51,7 +52,7 @@ export default async function LabPage({ params }: LabPageProps) {
                     {paragraph}
                   </p>
                 ))}
-                {flociIntro && (
+                {flociIntro && !lab.codespace && (
                   <p className="text-sm text-muted-foreground">
                     צריך את Floci רץ במחשב.{' '}
                     <Link
@@ -67,13 +68,20 @@ export default async function LabPage({ params }: LabPageProps) {
           </section>
         )}
 
-        <section className="mx-auto max-w-[1600px] px-6 pb-16">
-          <LabWorkspace
-            labId={lab.id}
-            title={lab.title}
-            consoles={lab.consoles}
+        {lab.codespace ? (
+          <CodespaceLab
+            returnTo={`/tracks/${track.id}/labs/${lab.id}`}
+            codespace={lab.codespace}
           />
-        </section>
+        ) : (
+          <section className="mx-auto max-w-[1600px] px-6 pb-16">
+            <LabWorkspace
+              labId={lab.id}
+              title={lab.title}
+              consoles={lab.consoles}
+            />
+          </section>
+        )}
       </main>
       <SiteFooter />
     </>

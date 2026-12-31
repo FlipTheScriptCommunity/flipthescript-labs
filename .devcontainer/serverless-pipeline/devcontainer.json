@@ -1,0 +1,41 @@
+// Opens labs/serverless-pipeline straight from this monorepo, so the lab can be
+// used before it gets its own repo. Keep in sync with
+// labs/serverless-pipeline/.devcontainer/devcontainer.json (the standalone copy).
+{
+  "name": "FlipTheScript Labs · Serverless Pipeline",
+  // Prebuilt from labs/images/serverless-pipeline by .github/workflows/lab-image.yml
+  "image": "ghcr.io/ben-levi/lab-serverless-pipeline:latest",
+  "hostRequirements": {
+    "cpus": 2,
+    "memory": "4gb"
+  },
+  "workspaceFolder": "/workspaces/flipthescript-labs/labs/serverless-pipeline",
+  "containerEnv": {
+    "AWS_ENDPOINT_URL": "http://localhost:4566",
+    "AWS_ACCESS_KEY_ID": "test",
+    "AWS_SECRET_ACCESS_KEY": "test",
+    "AWS_DEFAULT_REGION": "us-east-1",
+    "AWS_PAGER": "",
+    "LAB_ROOT": "/workspaces/flipthescript-labs/labs/serverless-pipeline"
+  },
+  "remoteEnv": {
+    "PATH": "${containerEnv:PATH}:/workspaces/flipthescript-labs/labs/serverless-pipeline/.lab/bin"
+  },
+  "onCreateCommand": "bash /workspaces/flipthescript-labs/labs/serverless-pipeline/.devcontainer/on-create.sh",
+  "postStartCommand": "bash /workspaces/flipthescript-labs/labs/serverless-pipeline/.devcontainer/post-start.sh",
+  "customizations": {
+    "codespaces": {
+      "openFiles": ["labs/serverless-pipeline/README.md"]
+    },
+    "vscode": {
+      "extensions": ["hashicorp.terraform"],
+      "settings": {
+        "workbench.editorAssociations": {
+          "*.md": "vscode.markdown.preview.editor"
+        },
+        "workbench.startupEditor": "none",
+        "terminal.integrated.defaultProfile.linux": "bash"
+      }
+    }
+  }
+}

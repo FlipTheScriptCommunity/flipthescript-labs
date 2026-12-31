@@ -46,7 +46,9 @@ function LabGrid({ trackId, labs }: { trackId: string; labs: Lab[] }) {
           className={cardClassName}
         >
           <p className="text-xs font-bold text-primary">
-            {lab.consoles.map((c) => c.label).join(' + ')}
+            {(lab.codespace?.services ?? lab.consoles.map((c) => c.label)).join(
+              ' + ',
+            )}
           </p>
           <h3 className="mt-1 text-lg font-bold">{lab.title}</h3>
           <p className="mt-2 text-sm text-muted-foreground">{lab.summary}</p>

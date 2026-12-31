@@ -1,0 +1,101 @@
+name: Lab image
+
+# Builds the serverless-pipeline dev container once and publishes it to GHCR, so
+# a student's Codespace downloads it instead of installing every tool.
+
+on:
+  push:
+    branches:
+      - main
+      - claude/admiring-turing-0abuku # until the lab is merged
+    paths:
+      - 'labs/**'
+      - '.devcontainer/**'
+      - '.github/workflows/lab-image.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: lab-image
+  cancel-in-progress: true
+
+jobs:
+  serverless-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/lab-serverless-pipeline"
+          npx --yes @devcontainers/cli@0 build \
+            --workspace-folder labs/images/serverless-pipeline \
+            --image-name "$image:$GITHUB_SHA" \
+            --push
+
+  # Opens the candidate image exactly as a Codespace does and solves challenges 1-5 in it.
+  smoke-test:
+    needs: serverless-pipeline
+    runs-on: ubuntu-latest
+    env:
+      CONFIG: .devcontainer/serverless-pipeline/devcontainer.json
+    steps:
+      - uses: actions/checkout@v5
+
+      # The docker-in-docker feature uses iptables-legacy. Codespaces hosts have its
+      # kernel modules loaded; the Actions runner doesn't.
+      - name: Load legacy iptables modules
+        run: sudo modprobe -a iptable_nat iptable_filter ip6table_nat ip6table_filter
+
+      - name: Point the lab at the candidate image
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/lab-serverless-pipeline:$GITHUB_SHA"
+          sed -i "s#ghcr.io/[^\"]*lab-serverless-pipeline:latest#$image#" "$CONFIG"
+          grep "$GITHUB_SHA" "$CONFIG"
+
+      - name: Start the lab container
+        run: npx --yes @devcontainers/cli@0 up --workspace-folder . --config "$CONFIG"
+
+      - name: Wait for Floci
+        run: npx --yes @devcontainers/cli@0 exec --workspace-folder . --config "$CONFIG" lab doctor
+
+      - name: Solve challenges 1-5
+        run: npx --yes @devcontainers/cli@0 exec --workspace-folder . --config "$CONFIG" bash /workspaces/flipthescript-labs/labs/tools/e2e-serverless-pipeline.sh
+
+      - name: Diagnostics
+        if: failure()
+        run: |
+          npx --yes @devcontainers/cli@0 exec --workspace-folder . --config "$CONFIG" bash -c '
+            id; ls -l /var/run/docker.sock; docker info 2>&1 | tail -5
+            sudo tail -40 /tmp/dockerd.log; cat /tmp/fts-lab-boot/boot.log'
+
+  # Students only ever get an image that passed the smoke test.
+  promote:
+    needs: smoke-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Tag as latest
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/lab-serverless-pipeline"
+          docker buildx imagetools create --tag "$image:latest" "$image:$GITHUB_SHA"
+
+      # A new package can start out private, and then no student can open the lab.
+      - name: Check that anyone can download it
+        run: |
+          repo="${GITHUB_REPOSITORY_OWNER,,}/lab-serverless-pipeline"
+          token=$(curl -s "https://ghcr.io/token?scope=repository:$repo:pull" | jq -r '.token // empty')
+          if ! curl -sf -o /dev/null -H "Authorization: Bearer $token" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json' \
+            "https://ghcr.io/v2/$repo/manifests/latest"; then
+            echo "::error::ghcr.io/$repo is not public. Set its visibility to Public in the package settings, or students cannot open the lab."
+            exit 1
+          fi

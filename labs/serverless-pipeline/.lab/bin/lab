@@ -1,0 +1,643 @@
+#!/usr/bin/env python3
+# lab — כלי המעבדה של FlipTheScript Labs.
+# הכלי מציג את האתגרים, נותן רמזים ובודק מול Floci שהמשאבים נבנו נכון.
+# הבדיקות קוראות את מצב הענן המקומי בלבד ולא משנות משאבים של הסטודנט,
+# מלבד קבצי בדיקה זמניים בתיקייה lab-check/ שנמחקים בסוף.
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+
+ROOT = Path(os.environ.get("LAB_ROOT") or Path(__file__).resolve().parents[2])
+STATE_FILE = ROOT / ".lab-state" / "progress.json"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import boot  # noqa: E402
+
+ENDPOINT = os.environ.get("AWS_ENDPOINT_URL", "http://localhost:4566")
+REGION = os.environ.get("AWS_DEFAULT_REGION", "us-east-1")
+
+BUCKET = "orders-inbox"
+QUEUE = "orders"
+DLQ = "orders-dlq"
+TABLE = "Orders"
+FUNCTION = "process-order"
+PROBE_PREFIX = "lab-check/"
+
+# ---------------------------------------------------------------- output ---
+# טרמינל של VS Code לא תומך בכיווניות ימין-לשמאל, ולכן שורות בעברית
+# מסודרות מראש בסדר חזותי. LAB_BIDI=0 מבטל זאת בטרמינל שכן תומך בעברית.
+_HEB = re.compile("[֐-׿]")
+try:
+    from bidi import get_display  # python-bidi
+except ImportError:  # pragma: no cover
+    get_display = None
+_BIDI = os.environ.get("LAB_BIDI", "1") != "0" and get_display is not None
+_COLOR = sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
+
+
+def _c(code, text):
+    return f"\033[{code}m{text}\033[0m" if _COLOR else text
+
+
+def rtl(line):
+    """שורה עם עברית מוצגת תמיד בכיוון ימין-לשמאל, גם אם היא מתחילה במילה באנגלית."""
+    if _BIDI and _HEB.search(line):
+        return get_display(line, base_dir="R")
+    return line
+
+
+def say(text="", color=None):
+    for line in str(text).split("\n"):
+        line = rtl(line)
+        print(_c(color, line) if color else line)
+
+
+def code(text):
+    """פקודה או קוד — מודפס כמו שהוא, בלי היפוך כיווניות."""
+    for line in text.split("\n"):
+        print(_c("36", "    " + line))
+
+
+# --------------------------------------------------------------- startup ---
+def _bar(pct, stage, width=30):
+    full = pct * width // 100
+    return (_c("36", "█" * full) + _c("2", "░" * (width - full))
+            + f" {pct:>3}%  " + rtl(stage))
+
+
+def wait_for_floci():
+    """מציג פס התקדמות עד ש-Floci מוכן. מחזיר False אם ההפעלה נכשלה."""
+    if boot.healthy():
+        return True
+    if not boot.running():
+        boot.spawn()
+        time.sleep(0.5)  # שלא נקרא מצב ישן מהפעלה קודמת
+    tty = sys.stdout.isatty()
+    last = None
+    idle_since = None
+    while True:
+        st = boot.read_status()
+        alive = boot.running()
+        ready = not alive and boot.healthy()
+        if ready:
+            st = {"pct": 100, "stage": "הכול מוכן", "error": None}
+        line = _bar(min(st["pct"], 100 if ready else 99), st["stage"])
+        if tty:
+            print("\r\033[K" + line, end="", flush=True)
+        elif st["stage"] != last:
+            print(line, flush=True)
+        last = st["stage"]
+        if ready:
+            break
+        if alive:
+            idle_since = None
+        else:
+            idle_since = idle_since or time.monotonic()
+            if time.monotonic() - idle_since > 5:
+                break
+        time.sleep(0.2)
+    if tty:
+        print()
+    if not ready:
+        say("✘ ההפעלה של Floci נכשלה. הריצו lab doctor כדי לנסות שוב.", "31")
+        if st.get("error"):
+            print(_c("2", st["error"]))
+        print(_c("2", str(boot.LOG_FILE)))
+    return ready
+
+
+# ----------------------------------------------------------- challenges ---
+class Fail(Exception):
+    pass
+
+
+class Checker:
+    def __init__(self):
+        self.lines = []
+
+    def ok(self, msg):
+        say(f"  ✔ {msg}", "32")
+
+    def info(self, msg):
+        say(f"  • {msg}", "33")
+
+    def fail(self, msg):
+        raise Fail(msg)
+
+    def require(self, cond, fail_msg, ok_msg):
+        if not cond:
+            self.fail(fail_msg)
+        self.ok(ok_msg)
+
+
+def clients():
+    import boto3
+    from botocore.config import Config
+
+    cfg = Config(region_name=REGION, connect_timeout=3, read_timeout=30,
+                 retries={"max_attempts": 2},
+                 s3={"addressing_style": "path"})
+    kw = dict(endpoint_url=ENDPOINT, config=cfg,
+              aws_access_key_id=os.environ.get("AWS_ACCESS_KEY_ID", "test"),
+              aws_secret_access_key=os.environ.get("AWS_SECRET_ACCESS_KEY", "test"))
+
+    class C:
+        s3 = boto3.client("s3", **kw)
+        sqs = boto3.client("sqs", **kw)
+        ddb = boto3.client("dynamodb", **kw)
+        lam = boto3.client("lambda", **kw)
+
+    return C
+
+
+def _err_code(e):
+    return getattr(e, "response", {}).get("Error", {}).get("Code", "")
+
+
+def queue_arn(c, name):
+    from botocore.exceptions import ClientError
+
+    try:
+        url = c.sqs.get_queue_url(QueueName=name)["QueueUrl"]
+    except ClientError:
+        return None, None
+    attrs = c.sqs.get_queue_attributes(QueueUrl=url, AttributeNames=["All"])["Attributes"]
+    return url, attrs
+
+
+def esm_for_orders(c):
+    _, attrs = queue_arn(c, QUEUE)
+    if not attrs:
+        return None
+    try:
+        maps = c.lam.list_event_source_mappings(FunctionName=FUNCTION)["EventSourceMappings"]
+    except Exception:
+        return None
+    for m in maps:
+        if m.get("EventSourceArn") == attrs["QueueArn"]:
+            return m
+    return None
+
+
+def check_1(k, c):
+    from botocore.exceptions import ClientError
+
+    try:
+        c.s3.head_bucket(Bucket=BUCKET)
+    except ClientError:
+        k.fail(f"לא מצאתי דלי בשם {BUCKET}. בדקו שהשם מדויק, באותיות קטנות.")
+    k.ok(f"הדלי {BUCKET} קיים")
+    status = c.s3.get_bucket_versioning(Bucket=BUCKET).get("Status")
+    k.require(status == "Enabled",
+              "ניהול גרסאות Versioning עדיין לא מופעל על הדלי.",
+              "ניהול גרסאות מופעל")
+
+
+def check_2(k, c):
+    _, dlq = queue_arn(c, DLQ)
+    if not dlq:
+        k.fail(f"לא מצאתי תור בשם {DLQ}.")
+    k.ok(f"התור {DLQ} קיים")
+    _, q = queue_arn(c, QUEUE)
+    if not q:
+        k.fail(f"לא מצאתי תור בשם {QUEUE}.")
+    k.ok(f"התור {QUEUE} קיים")
+    raw = q.get("RedrivePolicy")
+    if not raw:
+        k.fail(f"לתור {QUEUE} אין RedrivePolicy, כלומר הוא לא מחובר לתור הודעות מתות.")
+    policy = json.loads(raw)
+    k.require(policy.get("deadLetterTargetArn") == dlq["QueueArn"],
+              f"ה-RedrivePolicy של {QUEUE} מצביע על תור אחר ולא על {DLQ}.",
+              f"התור {QUEUE} שולח הודעות כושלות אל {DLQ}")
+    k.require(str(policy.get("maxReceiveCount")) == "3",
+              f"maxReceiveCount צריך להיות 3, וכרגע הוא {policy.get('maxReceiveCount')}.",
+              "אחרי 3 ניסיונות כושלים הודעה עוברת לתור המתות")
+
+
+def _notification_ok(k, c, q_arn):
+    conf = c.s3.get_bucket_notification_configuration(Bucket=BUCKET)
+    entries = [e for e in conf.get("QueueConfigurations", []) if e.get("QueueArn") == q_arn]
+    if not entries:
+        k.fail(f"הדלי {BUCKET} לא שולח התראות לתור {QUEUE}.")
+    e = entries[0]
+    created = any(ev.startswith("s3:ObjectCreated:") for ev in e.get("Events", []))
+    k.require(created, "ההתראה צריכה לכלול אירועי s3:ObjectCreated.",
+              "הדלי שולח לתור התראה על כל קובץ חדש")
+    rules = e.get("Filter", {}).get("Key", {}).get("FilterRules", [])
+    suffix = any(r.get("Name", "").lower() == "suffix" and r.get("Value") == ".json" for r in rules)
+    k.require(suffix, "חסר סינון לפי סיומת: רק קבצי .json צריכים להגיע לתור.",
+              "רק קבצי .json נשלחים לתור")
+
+
+def check_3(k, c):
+    url, q = queue_arn(c, QUEUE)
+    if not q:
+        k.fail(f"לא מצאתי תור בשם {QUEUE}. השלימו קודם את אתגר 2.")
+    _notification_ok(k, c, q["QueueArn"])
+
+    if esm_for_orders(c):
+        k.info("פונקציית Lambda כבר קוראת מהתור, ולכן את בדיקת הזרימה מבצע אתגר 5.")
+        return
+
+    token = uuid.uuid4().hex[:10]
+    json_key = f"{PROBE_PREFIX}probe-{token}.json"
+    txt_key = f"{PROBE_PREFIX}probe-{token}.txt"
+    say("  … מעלה קובץ בדיקה ובודק שהוא מגיע לתור", "2")
+    c.s3.put_object(Bucket=BUCKET, Key=txt_key, Body=b"lab check")
+    c.s3.put_object(Bucket=BUCKET, Key=json_key, Body=b"{}")
+    got_json = got_txt = False
+    deadline = time.time() + 15
+    try:
+        while time.time() < deadline and not got_json:
+            msgs = c.sqs.receive_message(QueueUrl=url, MaxNumberOfMessages=10,
+                                         WaitTimeSeconds=2, VisibilityTimeout=5).get("Messages", [])
+            for m in msgs:
+                body = m.get("Body", "")
+                if json_key in body or txt_key in body:
+                    got_json |= json_key in body
+                    got_txt |= txt_key in body
+                    c.sqs.delete_message(QueueUrl=url, ReceiptHandle=m["ReceiptHandle"])
+                else:  # הודעה של הסטודנט — מחזירים אותה לתור מיד
+                    c.sqs.change_message_visibility(QueueUrl=url, ReceiptHandle=m["ReceiptHandle"],
+                                                    VisibilityTimeout=0)
+    finally:
+        for key in (json_key, txt_key):
+            c.s3.delete_object(Bucket=BUCKET, Key=key)
+    k.require(got_json, "העליתי קובץ .json לדלי, אבל לא הגיעה הודעה לתור תוך 15 שניות.",
+              "קובץ .json שהועלה הגיע לתור כהודעה")
+    k.require(not got_txt, "גם קובץ .txt הגיע לתור. בדקו את כלל הסינון.",
+              "קובץ שאינו .json לא הגיע לתור")
+
+
+def check_4(k, c):
+    from botocore.exceptions import ClientError
+
+    try:
+        t = c.ddb.describe_table(TableName=TABLE)["Table"]
+    except ClientError:
+        k.fail(f"לא מצאתי טבלה בשם {TABLE}. שימו לב לאות O גדולה.")
+    k.ok(f"הטבלה {TABLE} קיימת")
+    keys = t.get("KeySchema", [])
+    k.require(len(keys) == 1 and keys[0]["AttributeName"] == "orderId" and keys[0]["KeyType"] == "HASH",
+              "מפתח הטבלה צריך להיות מפתח מחיצה יחיד בשם orderId, בלי מפתח מיון.",
+              "מפתח המחיצה הוא orderId")
+    types = {a["AttributeName"]: a["AttributeType"] for a in t.get("AttributeDefinitions", [])}
+    k.require(types.get("orderId") == "S", "orderId צריך להיות מסוג מחרוזת S.",
+              "orderId מוגדר כמחרוזת")
+    mode = t.get("BillingModeSummary", {}).get("BillingMode", "PROVISIONED")
+    k.require(mode == "PAY_PER_REQUEST",
+              "מצב החיוב צריך להיות PAY_PER_REQUEST, תשלום לפי בקשה.",
+              "חיוב לפי בקשה PAY_PER_REQUEST")
+
+
+def check_5(k, c):
+    from botocore.exceptions import ClientError
+
+    try:
+        cfg = c.lam.get_function(FunctionName=FUNCTION)["Configuration"]
+    except ClientError:
+        k.fail(f"לא מצאתי פונקציית Lambda בשם {FUNCTION}.")
+    k.ok(f"הפונקציה {FUNCTION} קיימת")
+    k.require(cfg.get("Runtime") == "python3.12",
+              f"סביבת הריצה צריכה להיות python3.12, וכרגע היא {cfg.get('Runtime')}.",
+              "סביבת הריצה היא python3.12")
+    env = cfg.get("Environment", {}).get("Variables", {})
+    k.require(env.get("TABLE_NAME") == TABLE,
+              f"חסר משתנה סביבה TABLE_NAME עם הערך {TABLE}.",
+              "משתנה הסביבה TABLE_NAME מוגדר")
+    m = esm_for_orders(c)
+    if not m:
+        k.fail(f"הפונקציה לא מחוברת לתור {QUEUE}. צרו event source mapping.")
+    k.require(m.get("State") in ("Enabled", "Enabling", "Creating", "Updating"),
+              f"החיבור בין התור לפונקציה כבוי, מצב: {m.get('State')}.",
+              "הפונקציה קוראת הודעות מהתור")
+
+    order_id = f"lab-check-{uuid.uuid4().hex[:10]}"
+    key = f"{PROBE_PREFIX}{order_id}.json"
+    body = json.dumps({"orderId": order_id, "customer": "lab-check", "total": 1}).encode()
+    say("  … בדיקת זרימה מלאה: מעלה הזמנה ומחכה שתופיע בטבלה", "2")
+    say("    בהרצה הראשונה Floci מוריד את סביבת הריצה, וזה יכול לקחת עד דקה.", "2")
+    c.s3.put_object(Bucket=BUCKET, Key=key, Body=body)
+    found = False
+    try:
+        deadline = time.time() + 90
+        while time.time() < deadline:
+            item = c.ddb.get_item(TableName=TABLE, Key={"orderId": {"S": order_id}},
+                                  ConsistentRead=True).get("Item")
+            if item:
+                found = True
+                break
+            time.sleep(2)
+    finally:
+        c.s3.delete_object(Bucket=BUCKET, Key=key)
+        if found:
+            c.ddb.delete_item(TableName=TABLE, Key={"orderId": {"S": order_id}})
+    if not found:
+        k.fail("ההזמנה לא הגיעה לטבלה תוך 90 שניות. בדקו את הלוגים של הפונקציה:\n"
+               "    aws logs tail /aws/lambda/process-order --since 10m")
+    k.ok("הזמנה שהועלתה ל-S3 הגיעה לטבלה דרך SQS ו-Lambda 🎉")
+
+
+TF_REQUIRED = [
+    ("aws_s3_bucket", "bucket", BUCKET),
+    ("aws_s3_bucket_versioning", "bucket", BUCKET),
+    ("aws_sqs_queue", "name", DLQ),
+    ("aws_sqs_queue", "name", QUEUE),
+    ("aws_s3_bucket_notification", "bucket", BUCKET),
+    ("aws_dynamodb_table", "name", TABLE),
+    ("aws_iam_role", None, None),
+    ("aws_lambda_function", "function_name", FUNCTION),
+    ("aws_lambda_event_source_mapping", None, None),
+]
+
+
+def _tf_resources(module):
+    for r in module.get("resources", []):
+        if r.get("mode") == "managed":
+            yield r
+    for child in module.get("child_modules", []):
+        yield from _tf_resources(child)
+
+
+def check_6(k, c):
+    tf_dir = ROOT / "terraform"
+    if not shutil.which("terraform"):
+        k.fail("Terraform לא מותקן בסביבה. נסו Rebuild Container.")
+    if not (tf_dir / "terraform.tfstate").exists():
+        k.fail("לא מצאתי terraform.tfstate בתיקייה terraform. הריצו שם terraform apply.")
+    proc = subprocess.run(["terraform", f"-chdir={tf_dir}", "show", "-json"],
+                          capture_output=True, text=True)
+    if proc.returncode != 0:
+        k.fail("הפקודה terraform show נכשלה. נסו להריץ terraform init בתיקייה terraform.")
+    data = json.loads(proc.stdout or "{}")
+    resources = list(_tf_resources(data.get("values", {}).get("root_module", {})))
+    for rtype, attr, value in TF_REQUIRED:
+        match = [r for r in resources if r["type"] == rtype
+                 and (attr is None or r.get("values", {}).get(attr) == value)]
+        label = f"{rtype} {value}" if value else rtype
+        k.require(match, f"המשאב {label} לא מנוהל ב-Terraform.", f"{label} מנוהל ב-Terraform")
+    say("  … מריץ מחדש את בדיקות אתגרים 1 עד 5 על התשתית של Terraform", "2")
+    for ch in CHALLENGES[:5]:
+        ch["check"](k, c)
+
+
+CHALLENGES = [
+    {"id": 1, "file": "01-s3-bucket.md", "title": "דלי S3 עם ניהול גרסאות", "check": check_1,
+     "hints": [
+         "יצירת דלי נעשית עם aws s3api create-bucket. השם חייב להיות בדיוק orders-inbox.",
+         "ניהול גרסאות מפעילים עם put-bucket-versioning. מה צריך להיות הערך של Status?",
+         "אפשר לוודא את ההגדרה עם aws s3api get-bucket-versioning --bucket orders-inbox",
+     ]},
+    {"id": 2, "file": "02-sqs-dlq.md", "title": "תור SQS עם תור הודעות מתות", "check": check_2,
+     "hints": [
+         "צרו קודם את orders-dlq: התור הראשי צריך את ה-ARN שלו.",
+         "את ה-ARN מקבלים עם get-queue-attributes --attribute-names QueueArn.",
+         "RedrivePolicy הוא מחרוזת JSON בתוך מאפיין. הכי פשוט לכתוב את המאפיינים לקובץ\n"
+         "ולהעביר אותו עם --attributes file://attributes.json",
+     ]},
+    {"id": 3, "file": "03-s3-to-sqs.md", "title": "התראות מ-S3 אל SQS", "check": check_3,
+     "hints": [
+         "הפקודה היא put-bucket-notification-configuration, עם QueueConfigurations.",
+         "הסינון לפי סיומת נמצא תחת Filter.Key.FilterRules, עם Name=suffix ו-Value=.json",
+         "בדקו את ההגדרה עם get-bucket-notification-configuration, ואז העלו קובץ\n"
+         "ונסו לקרוא אותו עם aws sqs receive-message",
+     ]},
+    {"id": 4, "file": "04-dynamodb.md", "title": "טבלת DynamoDB להזמנות", "check": check_4,
+     "hints": [
+         "צריך גם --attribute-definitions וגם --key-schema. שניהם מתייחסים ל-orderId.",
+         "KeyType=HASH הוא מפתח המחיצה. AttributeType=S פירושו מחרוזת.",
+         "אל תשכחו --billing-mode PAY_PER_REQUEST",
+     ]},
+    {"id": 5, "file": "05-lambda.md", "title": "Lambda שמעבדת הזמנות", "check": check_5,
+     "hints": [
+         "שלושה שלבים: תפקיד IAM, הפונקציה עצמה, וחיבור לתור. בדיוק בסדר הזה.",
+         "ארזו את הקוד: cd lambda/process_order && zip ../process_order.zip handler.py\n"
+         "ה-handler הוא handler.handler",
+         "את החיבור לתור יוצרים עם aws lambda create-event-source-mapping\n"
+         "ו-ARN של התור orders. הלוגים: aws logs tail /aws/lambda/process-order",
+     ]},
+    {"id": 6, "file": "06-terraform.md", "title": "הכול כקוד עם Terraform", "check": check_6,
+     "hints": [
+         "התחילו נקי: lab reset-cloud מוחק את כל המשאבים שיצרתם ידנית.",
+         "קובץ providers.tf כבר מוכן. עבדו מתוך התיקייה terraform:\n"
+         "terraform init, אחר כך terraform plan ו-terraform apply",
+         "לאריזת הקוד השתמשו ב-data \"archive_file\". אל תשכחו aws_s3_bucket_versioning\n"
+         "ו-aws_s3_bucket_notification כמשאבים נפרדים.",
+     ]},
+]
+
+
+# ---------------------------------------------------------------- state ---
+def load_state():
+    try:
+        return json.loads(STATE_FILE.read_text())
+    except (OSError, ValueError):
+        return {"done": [], "hints": {}}
+
+
+def save_state(st):
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    STATE_FILE.write_text(json.dumps(st, indent=2, ensure_ascii=False))
+
+
+def current_id(st):
+    for ch in CHALLENGES:
+        if ch["id"] not in st["done"]:
+            return ch["id"]
+    return None
+
+
+def pick(st, arg):
+    cur = current_id(st)
+    if arg is None:
+        return cur if cur is not None else CHALLENGES[-1]["id"]
+    if not arg.isdigit() or not 1 <= int(arg) <= len(CHALLENGES):
+        say(f"אין אתגר מספר {arg}. האתגרים הם 1 עד {len(CHALLENGES)}.", "31")
+        sys.exit(2)
+    n = int(arg)
+    if cur is not None and n > cur:
+        say(f"אתגר {n} עדיין נעול. סיימו קודם את אתגר {cur}.", "33")
+        sys.exit(2)
+    return n
+
+
+def challenge(n):
+    return CHALLENGES[n - 1]
+
+
+# ------------------------------------------------------------- commands ---
+def cmd_status(st, _arg=None):
+    cur = current_id(st)
+    say("מעבדה: צינור הזמנות Serverless", "1")
+    for ch in CHALLENGES:
+        if ch["id"] in st["done"]:
+            mark, color = "✔", "32"
+        elif ch["id"] == cur:
+            mark, color = "◀", "33"
+        else:
+            mark, color = "🔒", "2"
+        say(f"  {mark} {ch['id']}. {ch['title']}", color)
+    say()
+    if cur is None:
+        say("סיימתם את כל האתגרים. כל הכבוד! 🏆", "32")
+    else:
+        say(f"האתגר הנוכחי: {cur}. פקודות שימושיות:")
+        code("lab show      lab hint      lab check")
+
+
+def cmd_show(st, arg=None):
+    n = pick(st, arg)
+    path = ROOT / "challenges" / challenge(n)["file"]
+    if shutil.which("code") and os.environ.get("TERM_PROGRAM") == "vscode":
+        subprocess.run(["code", "-r", str(path)], check=False)
+        say(f"פתחתי את ההוראות של אתגר {n} בעורך.")
+    else:
+        say(path.read_text())
+
+
+def cmd_hint(st, arg=None):
+    n = pick(st, arg)
+    hints = challenge(n)["hints"]
+    used = st["hints"].get(str(n), 0)
+    if used >= len(hints):
+        say(f"השתמשתם בכל {len(hints)} הרמזים של אתגר {n}:", "33")
+        shown = hints
+    else:
+        used += 1
+        st["hints"][str(n)] = used
+        save_state(st)
+        shown = hints[:used]
+    for i, h in enumerate(shown, 1):
+        say(f"רמז {i}/{len(hints)}: {h}", "33" if i == len(shown) else "2")
+
+
+def cmd_check(st, arg=None):
+    n = pick(st, arg)
+    ch = challenge(n)
+    if not wait_for_floci():
+        sys.exit(1)
+    say(f"בודק את אתגר {n}: {ch['title']}", "1")
+    try:
+        c = clients()
+        ch["check"](Checker(), c)
+    except Fail as e:
+        say()
+        say(f"✘ {e}", "31")
+        say("נסו שוב, או הריצו lab hint לרמז.", "2")
+        sys.exit(1)
+    except Exception as e:  # Floci לא זמין, שגיאת רשת וכו'
+        if "Could not connect" in str(e) or "Connect" in type(e).__name__:
+            say(f"✘ אין חיבור ל-Floci בכתובת {ENDPOINT}. הריצו lab doctor.", "31")
+        else:
+            say(f"✘ שגיאה לא צפויה בבדיקה: {e}", "31")
+        sys.exit(1)
+    say()
+    if n not in st["done"]:
+        st["done"].append(n)
+        save_state(st)
+    say(f"✔ אתגר {n} הושלם!", "32")
+    nxt = current_id(st)
+    if nxt is None:
+        say("סיימתם את כל המעבדה. כל הכבוד! 🏆", "32")
+    else:
+        say(f"האתגר הבא: {nxt}. {challenge(nxt)['title']}")
+        cmd_show(st, str(nxt))
+
+
+def cmd_doctor(_st, _arg=None):
+    ok = True
+    for tool in ("docker", "aws", "terraform"):
+        if shutil.which(tool):
+            say(f"  ✔ {tool} מותקן", "32")
+        else:
+            ok = False
+            say(f"  ✘ {tool} לא נמצא", "31")
+    if wait_for_floci():
+        say(f"  ✔ Floci זמין בכתובת {ENDPOINT}", "32")
+    else:
+        ok = False
+    sys.exit(0 if ok else 1)
+
+
+def cmd_reset_cloud(_st, arg=None):
+    if arg != "--yes":
+        say("הפקודה מוחקת את כל המשאבים ב-Floci: דליים, תורים, טבלאות ופונקציות.", "33")
+        say("ההתקדמות שלכם באתגרים נשמרת. כדי לאשר, הקלידו כן:")
+        if input("> ").strip() not in ("כן", "yes"):
+            say("בוטל.")
+            return
+    subprocess.run("docker ps -aq --filter name=floci | xargs -r docker rm -f",
+                   shell=True, check=False, stdout=subprocess.DEVNULL)
+    subprocess.run(["docker", "volume", "rm", "-f", "floci-data"], check=False,
+                   stdout=subprocess.DEVNULL)
+    tf = ROOT / "terraform"
+    for f in ("terraform.tfstate", "terraform.tfstate.backup"):
+        (tf / f).unlink(missing_ok=True)
+    if not wait_for_floci():
+        sys.exit(1)
+    say("✔ הענן המקומי אופס ומוכן מחדש.", "32")
+
+
+def cmd_welcome(st, _arg=None):
+    say("ברוכים הבאים ל-FlipTheScript Labs 👋", "1")
+    say("Floci מדמה את AWS כאן בסביבה, בלי חשבון ובלי עלות.")
+    say()
+    cmd_status(st)
+    say()
+    # הפס אחרון, צמוד לשורת הפקודה: הטרמינל נמוך, ומה שלמעלה נגלל החוצה
+    if boot.healthy():
+        print(_bar(100, "הכול מוכן"))
+        return
+    say("מכינים את הסביבה. אפשר לדלג עם Ctrl+C, וההכנה תמשיך ברקע.", "33")
+    try:
+        wait_for_floci()
+    except KeyboardInterrupt:
+        print()
+        say("ההכנה ממשיכה ברקע. הריצו lab doctor כדי לראות את ההתקדמות.", "33")
+
+
+def cmd_help(_st=None, _arg=None):
+    say("פקודות:", "1")
+    rows = [
+        ("lab status", "מצב האתגרים"),
+        ("lab show [n]", "הוראות האתגר"),
+        ("lab hint [n]", "רמז נוסף"),
+        ("lab check [n]", "בדיקת האתגר"),
+        ("lab doctor", "בדיקת הסביבה ו-Floci"),
+        ("lab reset-cloud", "מחיקת כל המשאבים ב-Floci"),
+    ]
+    for cmd, desc in rows:
+        print(_c("36", f"  {cmd:<18}") + rtl(desc))
+
+
+COMMANDS = {
+    "status": cmd_status, "show": cmd_show, "hint": cmd_hint, "check": cmd_check,
+    "doctor": cmd_doctor, "reset-cloud": cmd_reset_cloud, "welcome": cmd_welcome,
+    "help": cmd_help, "-h": cmd_help, "--help": cmd_help,
+}
+
+
+def main(argv):
+    name = argv[0] if argv else "status"
+    fn = COMMANDS.get(name)
+    if not fn:
+        say(f"פקודה לא מוכרת: {name}", "31")
+        cmd_help()
+        return 2
+    try:
+        fn(load_state(), argv[1] if len(argv) > 1 else None)
+    except KeyboardInterrupt:
+        print()
+        return 130
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

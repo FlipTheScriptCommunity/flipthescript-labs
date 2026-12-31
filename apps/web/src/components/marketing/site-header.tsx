@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
+import { UserMenu } from '@/components/auth/user-menu';
 import { Button, buttonVariants } from '@/components/ui/button';
 
 const navLinks = [
@@ -56,6 +57,10 @@ export function SiteHeader() {
           <Link href="/#get-involved" className={buttonVariants()}>
             מצטרפים
           </Link>
+
+          {/* GitHub sign-in (renders nothing until /auth/me answers, or if
+              sign-in isn't configured on this deployment). */}
+          <UserMenu />
         </div>
 
         <nav className="hidden items-center gap-6 md:flex">

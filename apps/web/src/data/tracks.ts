@@ -33,9 +33,28 @@ export interface LabConsole {
 }
 
 /**
+ * Runs a lab in the student's own GitHub Codespace (free monthly quota) with
+ * Floci inside it, instead of on their machine. The lab's sources, tasks and
+ * checks live in the repo's top-level labs/ folder — see labs/README.md.
+ */
+export interface LabCodespace {
+  /** "owner/repo" — must be public so usage bills the student, not us. */
+  repo: string;
+  /** Branch to open; omitted means the repo's default branch. */
+  ref?: string;
+  /** Dev container config inside the repo, for repos with several labs. */
+  devcontainerPath?: string;
+  /** AWS services the lab covers, shown on its card. */
+  services: string[];
+  /** Challenge titles (Hebrew), listed on the lab page in order. */
+  challenges: string[];
+}
+
+/**
  * A hands-on lab (מעבדה): a multi-service challenge run against the
  * student's local Floci, with automatic checks of the real resources. The
- * tasks and their checks live in code — src/labs/<labId>.ts.
+ * tasks and their checks live in code — src/labs/<labId>.ts. A lab with
+ * `codespace` set runs in a terminal in GitHub Codespaces instead.
  */
 export interface Lab {
   id: string;
@@ -45,6 +64,8 @@ export interface Lab {
   about?: string[];
   /** The consoles the student switches between while working. */
   consoles: LabConsole[];
+  /** When set, the page shows "Open lab" instead of the console workspace. */
+  codespace?: LabCodespace;
 }
 
 /**
@@ -200,6 +221,31 @@ export const tracks: Track[] = [
           },
         ],
       },
+      {
+        id: 'serverless-pipeline',
+        title: 'צינור הזמנות Serverless',
+        summary:
+          'מעבדה חיה בטרמינל: בונים צינור S3, SQS, Lambda ו-DynamoDB, ובסוף כותבים את הכול מחדש ב-Terraform.',
+        about: [
+          'במעבדה הזו עובדים כמו אנשי DevOps אמיתיים: עם טרמינל, AWS CLI ו-Terraform. תבנו צינור שמקבל קבצי הזמנה, מעביר אותם דרך תור, מעבד אותם בפונקציית Lambda ושומר אותם בטבלת DynamoDB. בדרך תלמדו על אירועים, תורים, טיפול בכישלונות ותשתית כקוד.',
+          'המעבדה רצה ב-GitHub Codespaces, סביבת פיתוח מלאה בדפדפן, ומשתמשת ב-Floci, אמולטור שמתנהג כמו AWS. אין צורך בחשבון AWS או בכרטיס אשראי. כל אתגר נבדק אוטומטית עם הפקודה lab check, ואחרי שעובר נפתח האתגר הבא.',
+        ],
+        consoles: [],
+        codespace: {
+          repo: 'FlipTheScriptCommunity/flipthescript-labs',
+          devcontainerPath:
+            '.devcontainer/serverless-pipeline/devcontainer.json',
+          services: ['S3', 'SQS', 'Lambda', 'DynamoDB', 'Terraform'],
+          challenges: [
+            'דלי S3 עם ניהול גרסאות',
+            'תור SQS עם תור הודעות מתות',
+            'התראות מ-S3 אל SQS',
+            'טבלת DynamoDB להזמנות',
+            'Lambda שמעבדת הזמנות',
+            'הכול כקוד עם Terraform',
+          ],
+        },
+      },
     ],
   },
   {
@@ -242,6 +288,17 @@ export const tracks: Track[] = [
     labs: [],
   },
 ];
+
+/** "Create codespace" link; quickstart=1 resumes the student's existing one. */
+export function getCodespaceUrl(codespace: LabCodespace): string {
+  const ref = codespace.ref ? `/tree/${codespace.ref}` : '';
+  const url = new URL(`https://codespaces.new/${codespace.repo}${ref}`);
+  url.searchParams.set('quickstart', '1');
+  if (codespace.devcontainerPath) {
+    url.searchParams.set('devcontainer_path', codespace.devcontainerPath);
+  }
+  return url.toString();
+}
 
 export function getTrackById(trackId: string): Track | undefined {
   return tracks.find((track) => track.id === trackId);

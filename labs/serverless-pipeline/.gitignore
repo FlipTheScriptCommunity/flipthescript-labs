@@ -1,0 +1,8 @@
+.lab-state/
+lambda/*.zip
+terraform/.terraform/
+terraform/.terraform.lock.hcl
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/*.zip
+__pycache__/
