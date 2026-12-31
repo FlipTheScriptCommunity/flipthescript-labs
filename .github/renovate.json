@@ -8,6 +8,7 @@
   "timezone": "Asia/Jerusalem",
   "schedule": ["* 0-3,12-15 * * *"],
   "labels": ["dependencies"],
+  "reviewers": ["NX1X", "danieliko2", "liomoti"],
   "prConcurrentLimit": 10,
   "prHourlyLimit": 2,
   "minimumReleaseAge": "14 days",
