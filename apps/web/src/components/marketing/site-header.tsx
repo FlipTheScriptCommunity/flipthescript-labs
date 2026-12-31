@@ -3,11 +3,11 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { UserMenu } from '@/components/auth/user-menu';
+import { Button, buttonVariants } from '@/components/ui/button';
 
 const navLinks = [
-  { label: 'מסלולים', href: '/tracks' },
+  { label: 'הדרכות', href: '/tracks' },
   { label: 'משתתפים', href: '/contributors' },
   // '/#mission', not a bare '#mission': the mission section only exists on
   // the homepage, so a same-page-only hash href silently did nothing on
@@ -20,7 +20,7 @@ const navLinks = [
 
 export function SiteHeader() {
   // Below the md breakpoint the desktop <nav> (hidden md:flex) disappears
-  // entirely with no fallback, which is what made מסלולים/קהילה/GitHub
+  // entirely with no fallback, which is what made הדרכות/קהילה/GitHub
   // unreachable on mobile. This toggle drives a mobile-only dropdown panel
   // carrying the same links, opened via a hamburger button that only
   // renders below md (md:hidden — the mirror image of the desktop nav).
@@ -54,7 +54,9 @@ export function SiteHeader() {
           {/* Same bug as קהילה above: get-involved-section only renders on
               the homepage, so this needs the leading '/' to work from
               other pages like /tracks, not just a same-page hash. */}
-          <Button render={<Link href="/#get-involved" />}>מצטרפים</Button>
+          <Link href="/#get-involved" className={buttonVariants()}>
+            מצטרפים
+          </Link>
 
           {/* GitHub sign-in (renders nothing until /auth/me answers, or if
               sign-in isn't configured on this deployment). */}
@@ -86,10 +88,10 @@ export function SiteHeader() {
         {/* Last child = leftmost under dir="rtl", per the logo-on-the-left request. */}
         <Link
           href="/"
-          className="text-xl font-black"
+          className="text-lg font-black whitespace-nowrap max-[359px]:text-sm sm:text-xl"
           onClick={() => setIsMenuOpen(false)}
         >
-          Flip<span className="text-primary">TheScript</span>
+          Flip<span className="text-primary">TheScript</span> Labs
         </Link>
       </div>
 

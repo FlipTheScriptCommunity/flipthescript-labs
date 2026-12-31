@@ -17,7 +17,8 @@ Current state: the API only exposes `GET /health` and `GET /courses` (a DynamoDB
 ## Branding conventions
 
 - The product is named **FlipTheScript Labs** — never "Academy". Update all UI text, page titles, and metadata accordingly.
-- Content terminology: a **track** (מסלול) groups **guides** (הדרכות — step-by-step console simulations, sources in `apps/web/guides/`) and, later, **labs** (מעבדות — multi-service challenges on a local Floci environment with automatic checks). Don't call guides "labs" or tracks "courses" in UI text or code; the `labs` name is reserved for those challenges.
+- Content terminology: **guides** (הדרכות) are step-by-step lessons, mostly console simulations (sources in `apps/web/guides/`). **Labs** (מעבדות) are multi-service challenges on a local Floci environment with automatic checks. A **track** groups guides and labs by topic.
+- "Track" is a code and URL name only (`tracks.ts`, `/tracks/...`). In Hebrew UI text the section is called **הדרכות**; never use "מסלול" or "מסלולים". Don't call guides "labs" or tracks "courses" in UI text or code.
 - The site header logo (`SiteHeader` in `apps/web/src/components/marketing/site-header.tsx`) must always link to `/` (the homepage).
 
 ## Commands

@@ -2,9 +2,12 @@
 
 import { useSearchParams } from 'next/navigation';
 import { ExternalLinkIcon } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { GitHubIcon } from '@/components/auth/github-icon';
 import { loginHref, useSession } from '@/components/auth/use-session';
+
+const linkClassName = cn(buttonVariants({ size: 'lg' }), 'h-11 px-6 text-base');
 
 interface CodespaceLauncherProps {
   /** Lab page path, to come back to after GitHub sign-in. */
@@ -36,25 +39,20 @@ export function CodespaceLauncher({
   return (
     <div className="flex flex-col items-center gap-3">
       {needsLogin ? (
-        <Button
-          size="lg"
-          className="h-11 px-6 text-base"
-          render={<a href={loginHref(returnTo)} />}
-        >
+        <a href={loginHref(returnTo)} className={linkClassName}>
           <GitHubIcon className="size-5" />
           התחברות עם GitHub כדי להתחיל
-        </Button>
+        </a>
       ) : (
-        <Button
-          size="lg"
-          className="h-11 px-6 text-base"
-          render={
-            <a href={codespaceUrl} target="_blank" rel="noopener noreferrer" />
-          }
+        <a
+          href={codespaceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={linkClassName}
         >
           <ExternalLinkIcon className="size-5" />
           פתיחת המעבדה
-        </Button>
+        </a>
       )}
 
       {session.user && (

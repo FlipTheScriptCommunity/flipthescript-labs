@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { LogOutIcon } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { GitHubIcon } from './github-icon';
 import { loginHref, useSession } from './use-session';
 
@@ -17,10 +17,13 @@ export function UserMenu() {
 
   if (!session.user) {
     return (
-      <Button variant="outline" render={<a href={loginHref(pathname)} />}>
+      <a
+        href={loginHref(pathname)}
+        className={buttonVariants({ variant: 'outline' })}
+      >
         <GitHubIcon className="size-4" />
         <span className="hidden sm:inline">התחברות</span>
-      </Button>
+      </a>
     );
   }
 
