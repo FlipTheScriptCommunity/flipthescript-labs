@@ -1,6 +1,57 @@
-# flipthescript-academy
+# FlipTheScript Labs
 
-The official monorepo workspace for FlipTheScript Academy — powered by Nx, Bun, Next.js, shadcn/ui, and a serverless AWS Lambda + DynamoDB backend.
+Free, hands-on DevOps and AWS learning in Hebrew, built by the FlipTheScript community.
+
+- **Guides** (הדרכות) are step-by-step lessons, such as simulations of the AWS console that run
+  in the browser. They are grouped by topic; the code and URLs call a group a _track_.
+- **Labs** (מעבדות) are challenges that combine several services on a local
+  [Floci](https://floci.io) environment (an AWS emulator), with automatic checks.
+
+## Contributing
+
+Want to contribute? Please fill in our [short join form](https://tally.so/r/WJPj4v) (in Hebrew)
+before you start writing code, so we can agree on a task together. Pull requests that weren't agreed on first may not be accepted.
+
+## How to start
+
+You need [Git](https://git-scm.com), [Bun](https://bun.sh) and
+[Node.js](https://nodejs.org) 20.9 or newer.
+
+1. Clone the repository:
+
+   ```sh
+   git clone https://github.com/FlipTheScriptCommunity/flipthescript-labs.git
+   cd flipthescript-labs
+   ```
+
+2. Install the dependencies:
+
+   ```sh
+   bun install
+   ```
+
+3. Start the website:
+
+   ```sh
+   bunx nx dev web
+   ```
+
+4. Open <http://localhost:3000>. Changes you make in `apps/web/src` show up in the
+   browser as you save. Press `Ctrl+C` in the terminal to stop.
+
+You don't need an AWS account or an `.env` file to run the website. To work on the labs, or
+to use a guide's real mode, you also need [Docker](https://www.docker.com); the page itself
+shows the command that starts Floci.
+
+### Where to edit
+
+| To change                      | Edit                                                                   |
+| ------------------------------ | ---------------------------------------------------------------------- |
+| Track, guide and lab page text | `apps/web/src/data/tracks.ts`                                          |
+| Lab tasks and checks           | `apps/web/src/labs/`                                                   |
+| Homepage sections              | `apps/web/src/components/marketing/`                                   |
+| Contributors                   | `apps/web/src/data/contributors.yaml`                                  |
+| Interactive guides             | `apps/web/guides/` (see its [README](apps/web/guides/README.md) first) |
 
 ## Stack
 
@@ -23,18 +74,6 @@ infra/
   cdk/             AWS CDK app: DynamoDB tables, Lambda functions, HTTP API
 ```
 
-## Getting started
-
-```sh
-bun install
-```
-
-Copy the environment template and fill in local values:
-
-```sh
-cp .env.example .env
-```
-
 ## Common tasks
 
 Run any Nx target with:
@@ -51,6 +90,7 @@ bunx nx run <project>:<target>
 | Lint everything           | `bunx nx run-many -t lint`      |
 | Typecheck everything      | `bunx nx run-many -t typecheck` |
 | Build everything          | `bunx nx run-many -t build`     |
+| Run all tests             | `bunx nx run-many -t test`      |
 | View the project graph    | `bunx nx graph`                 |
 
 ## Deploying infrastructure (AWS CDK)
