@@ -1,0 +1,112 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "docker:pinDigests",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "timezone": "Asia/Jerusalem",
+  "schedule": ["* 0-3,12-15 * * *"],
+  "labels": ["dependencies"],
+  "reviewers": ["NX1X", "danieliko2", "liomoti"],
+  "prConcurrentLimit": 10,
+  "prHourlyLimit": 2,
+  "minimumReleaseAge": "14 days",
+  "internalChecksFilter": "strict",
+  "automerge": false,
+  "prBodyColumns": ["Package", "Type", "Update", "Change", "Pending"],
+  "osvVulnerabilityAlerts": true,
+  "dependencyDashboard": {
+    "enabled": true,
+    "osvVulnerabilitySummary": "all"
+  },
+  "vulnerabilityAlerts": {
+    "labels": ["security"],
+    "automerge": false,
+    "minimumReleaseAge": null,
+    "schedule": ["at any time"],
+    "prConcurrentLimit": 0
+  },
+  "lockFileMaintenance": { "enabled": false },
+  "packageRules": [
+    {
+      "description": "14-day cooldown on everything.",
+      "matchPackageNames": ["*"],
+      "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "npm: minor and patch in one PR.",
+      "matchManagers": ["npm", "bun"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "npm dependencies",
+      "addLabels": ["npm"],
+      "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "Next.js and its Cloudflare adapter must match, so they move together.",
+      "matchPackageNames": [
+        "next",
+        "@next/**",
+        "eslint-config-next",
+        "@opennextjs/cloudflare"
+      ],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Next.js",
+      "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "Nx packages must have one version. Run `nx migrate` on the branch before merging.",
+      "matchPackageNames": ["nx", "@nx/**"],
+      "groupName": "Nx",
+      "addLabels": ["test-before-merge"],
+      "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "Guide sources: the built bundle is committed, so every update needs a rebuild before merging.",
+      "matchFileNames": ["apps/web/guides/**"],
+      "groupName": "guide dependencies",
+      "addLabels": ["needs-rebuild"],
+      "prBodyNotes": [
+        "Rebuild each changed guide on this branch before merging: `cd apps/web/guides/<id> && bun install && bun run build`, then commit `apps/web/public/guides/<id>`."
+      ],
+      "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "Lab templates have their own lock file and no CI.",
+      "matchFileNames": ["templates/**"],
+      "matchManagers": ["npm", "bun"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "template dependencies",
+      "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "Container images: minor, patch and digest in one PR.",
+      "matchManagers": ["docker-compose", "devcontainer"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
+      "groupName": "container images",
+      "addLabels": ["images"],
+      "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "A new Floci version can break the lab checks. Test both labs before merging.",
+      "matchPackageNames": ["floci/floci"],
+      "groupName": "Floci",
+      "addLabels": ["test-before-merge"],
+      "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "GitHub Actions: all digest bumps in one PR.",
+      "matchManagers": ["github-actions"],
+      "groupName": "github-actions",
+      "pinDigests": true,
+      "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "Major versions: one PR per package, never in a group.",
+      "matchUpdateTypes": ["major"],
+      "groupName": null,
+      "addLabels": ["major"],
+      "minimumReleaseAge": "14 days"
+    }
+  ]
+}
